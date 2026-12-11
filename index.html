@@ -289,7 +289,7 @@
     }
     .mini .m-val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
     .mini .m-side { display: flex; align-items: center; gap: 10px; font-weight: 650; font-variant-numeric: tabular-nums; }
-    @media (max-width: 979px) { body[data-tab="calculator"]:not(.results-visible) .mini { display: flex; } }
+    @media (max-width: 979px) { body[data-tab="calculator"]:not(.results-visible):not(.no-input) .mini { display: flex; } }
 
     /* ───────── Toast / dialog ───────── */
     .toast {
@@ -389,7 +389,7 @@
               <div class="input">
                 <button type="button" class="stp" data-step="-500" data-target="priceJPY" data-min="0" aria-label="Decrease price">−</button>
                 <span class="pre">¥</span>
-                <input id="priceJPY" type="number" inputmode="decimal" min="0" step="1" value="3000" />
+                <input id="priceJPY" type="number" inputmode="decimal" min="0" step="1" placeholder="0" />
                 <button type="button" class="stp" data-step="500" data-target="priceJPY" data-min="0" aria-label="Increase price">+</button>
               </div>
               <div class="chips">
@@ -406,7 +406,7 @@
               <label class="lbl" for="qty">Quantity</label>
               <div class="input">
                 <button type="button" class="stp" data-step="-1" data-target="qty" data-min="1" aria-label="Decrease quantity">−</button>
-                <input id="qty" type="number" inputmode="numeric" min="1" step="1" value="1" style="text-align:center" />
+                <input id="qty" type="number" inputmode="numeric" min="1" step="1" placeholder="1" style="text-align:center" />
                 <button type="button" class="stp" data-step="1" data-target="qty" data-min="1" aria-label="Increase quantity">+</button>
               </div>
             </div>
@@ -435,7 +435,7 @@
               <div class="input">
                 <button type="button" class="stp" data-step="-5" data-target="saleUSD" data-min="0" aria-label="Decrease sale price">−</button>
                 <span class="pre">$</span>
-                <input id="saleUSD" type="number" inputmode="decimal" min="0" step="0.01" value="75" />
+                <input id="saleUSD" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" />
                 <button type="button" class="stp" data-step="5" data-target="saleUSD" data-min="0" aria-label="Increase sale price">+</button>
               </div>
               <div class="chips">
@@ -490,8 +490,8 @@
                 <div><label class="lbl" for="proxyFeeOrder">Proxy fee / order</label><div class="input"><span class="pre">¥</span><input id="proxyFeeOrder" type="number" inputmode="decimal" min="0" value="0" /></div></div>
               </div>
               <div class="row field">
-                <div><label class="lbl" for="domesticJPY">Domestic JP shipping</label><div class="input"><span class="pre">¥</span><input id="domesticJPY" type="number" inputmode="decimal" min="0" value="500" /></div></div>
-                <div><label class="lbl" for="weightG">Package weight</label><div class="input"><input id="weightG" type="number" inputmode="decimal" min="0" value="300" /><span class="suf">g</span></div></div>
+                <div><label class="lbl" for="domesticJPY">Domestic JP shipping</label><div class="input"><span class="pre">¥</span><input id="domesticJPY" type="number" inputmode="decimal" min="0" placeholder="0" /></div></div>
+                <div><label class="lbl" for="weightG">Package weight</label><div class="input"><input id="weightG" type="number" inputmode="decimal" min="0" placeholder="0" /><span class="suf">g</span></div></div>
               </div>
               <label class="switch">
                 <span>Auto-estimate international shipping</span>
@@ -499,7 +499,7 @@
               </label>
               <div class="field">
                 <label class="lbl" for="intlJPY">International shipping</label>
-                <div class="input"><span class="pre">¥</span><input id="intlJPY" type="number" inputmode="decimal" min="0" value="2500" readonly /></div>
+                <div class="input"><span class="pre">¥</span><input id="intlJPY" type="number" inputmode="decimal" min="0" placeholder="0" readonly /></div>
               </div>
 
               <div class="group-title">Rates &amp; US costs</div>
@@ -507,7 +507,7 @@
                 <div>
                   <label class="lbl" for="fxRate">FX <small>¥ per $</small></label>
                   <div class="input"><input id="fxRate" type="number" inputmode="decimal" min="1" step="0.1" value="150" /></div>
-                  <div class="chips"><button type="button" class="chip gold" id="liveFx">↻ Live rate</button></div>
+                  <div class="chips"><button type="button" class="chip gold" id="liveFx">↻ Refresh live rate</button></div>
                 </div>
                 <div>
                   <label class="lbl" for="dutyPct">Import duty</label>
@@ -552,6 +552,7 @@
               <div class="metric lite" style="grid-column: 1 / -1"><span class="label">Total yen outlay</span><span class="value" id="resTotalJPY">—</span></div>
             </div>
 
+            <p class="hint" id="fxStatus" style="margin:14px 0 0"></p>
             <div class="actions">
               <button class="btn primary grow" id="saveBtn">Save as position</button>
               <button class="btn" id="copyBtn">Copy summary</button>
@@ -581,17 +582,18 @@
     <!-- ============ FEED (STUB) ============ -->
     <section class="panel hidden" id="tab-feed">
       <p class="hint" style="margin:0 0 14px">
-        Sample feed — tap <b>Load</b> to drop a deal into the calculator. In production this list is generated by the
-        screening job (Apify scrape → spread engine). Default thresholds: ROI ≥ 20% and net profit ≥ $15.
+        In production this list is generated by the screening job (Apify scrape → spread engine). Default thresholds:
+        ROI ≥ 20% and net profit ≥ $15. Sample deals are for previewing only — tap <b>Load</b> to try one in the calculator.
       </p>
       <div class="list" id="feedList"></div>
+      <div class="tab-actions"><button class="btn" id="sampleBtn">Show sample deals</button></div>
     </section>
 
     <!-- ============ SETTINGS ============ -->
     <section class="panel hidden" id="tab-settings">
       <div class="card glass narrow">
         <div class="step-title"><div><h2>Default assumptions</h2><p>Used every time you open the calculator or hit Reset.</p></div></div>
-        <div class="field"><label class="lbl" for="setFx">FX <small>¥ per $</small></label><div class="input"><input id="setFx" type="number" inputmode="decimal" step="0.1" /></div></div>
+        <div class="field"><label class="lbl" for="setFx">Fallback FX <small>¥ per $, used only if the live rate can’t load</small></label><div class="input"><input id="setFx" type="number" inputmode="decimal" step="0.1" /></div></div>
         <div class="field"><label class="lbl" for="setDuty">Duty rate</label><div class="input"><input id="setDuty" type="number" inputmode="decimal" step="0.1" /><span class="suf">%</span></div></div>
         <div class="field"><label class="lbl" for="setPlatformFee">Platform fee</label><div class="input"><input id="setPlatformFee" type="number" inputmode="decimal" step="0.1" /><span class="suf">%</span></div></div>
         <div class="field"><label class="lbl" for="setOutbound">Outbound shipping / unit</label><div class="input"><span class="pre">$</span><input id="setOutbound" type="number" inputmode="decimal" step="0.01" /></div></div>
@@ -789,8 +791,8 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
 
   <script>
     /* Koban — Japan→US arbitrage desk (single-file prototype)
-     * State lives in localStorage. The only network call is the optional
-     * "Live rate" button (Frankfurter FX API). The landed-cost math lives in
+     * State lives in localStorage. The only network call is the live FX rate
+     * (Frankfurter API), fetched on load and refreshed hourly. The landed-cost math lives in
      * compute() and nowhere else.
      */
 
@@ -809,7 +811,6 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
     /* ---------- Config ---------- */
     const DEFAULTS = { fx: 150, dutyPct: 15, platformFeePct: 12.5, outboundUSD: 5, proxy: 'zenmarket' };
     const DEFAULT_DOMESTIC_JPY = 500;
-    const DEFAULT_WEIGHT_G = 300;
 
     const PROXY_PRESETS = {
       zenmarket: { perItem: 300, perOrder: 0 },
@@ -824,6 +825,24 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
     const STATUS_FLOW = ['SOURCED', 'IN_TRANSIT', 'IN_HAND', 'LISTED'];
     const STATUS_LABEL = { SOURCED: 'Sourced', IN_TRANSIT: 'In transit', IN_HAND: 'In hand', LISTED: 'Listed', SOLD: 'Sold' };
     const STATUS_CLASS = { SOURCED: 'sourced', IN_TRANSIT: 'transit', IN_HAND: 'hand', LISTED: 'listed', SOLD: 'sold' };
+
+    /* ---------- Live FX ---------- */
+    const FX_TTL_MS = 60 * 60 * 1000;
+    let liveFx = null;       // { rate, at, date }
+    let fxTouched = false;   // user typed their own rate
+    try { liveFx = JSON.parse(localStorage.getItem('arb_fx_live') || 'null'); } catch { liveFx = null; }
+    function currentFx() { return liveFx && liveFx.rate > 0 ? liveFx.rate : loadSettings().fx; }
+    function renderFxStatus() {
+      const el = $('fxStatus');
+      if (!el) return;
+      if (fxTouched) { el.textContent = 'FX: manual rate. Tap “Refresh live rate” under Fine-tune costs to go back to live.'; return; }
+      if (liveFx) {
+        const when = new Date(liveFx.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        el.textContent = `FX: live ${liveFx.rate} JPY/USD · updated ${when}`;
+      } else {
+        el.textContent = `FX: live rate unavailable, using ${currentFx()} JPY/USD. Check it before buying.`;
+      }
+    }
 
     /* ---------- Storage ---------- */
     function loadSettings() {
@@ -945,7 +964,35 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         .map((s) => `<span><em style="background:${s.c}"></em>${s.k} <b>${fmtUSD(s.v)}</b></span>`).join('');
     }
 
+    function hasInput(i) { return i.priceJPY > 0 && i.saleUSD > 0; }
+
+    function renderMeta(i, r) {
+      $('parcelHint').textContent = i.weightG <= 0 && i.autoIntl
+        ? 'Pick a parcel type so international shipping is included.'
+        : i.autoIntl
+          ? `${i.weightG}g → about ${fmtJPY(r.intlJPY)} international shipping (auto estimate).`
+          : `${i.weightG}g · international shipping set manually to ${fmtJPY(r.intlJPY)}.`;
+      $('tuneSummary').textContent =
+        `${PROXY_LABEL[i.proxyService] || 'Proxy'} · FX ${i.fxRate}${!fxTouched && liveFx ? ' (live)' : ''} · Duty ${i.dutyPct}% · Fee ${i.platformFeePct}%`;
+    }
+
+    function renderEmpty(i, r) {
+      ['resLanded', 'resNetProceeds', 'resBreakEven', 'resDuty', 'resFees', 'resTotalJPY', 'resPerUnit', 'resProfit', 'resRoi', 'miniProfit', 'miniRoi']
+        .forEach((id) => { $(id).textContent = '—'; });
+      $('resProfit').classList.remove('pos', 'neg');
+      $('resRoi').classList.remove('pos', 'neg');
+      $('miniProfit').className = 'm-val';
+      ['resBadge', 'miniBadge'].forEach((id) => { $(id).className = 'badge'; $(id).textContent = '—'; });
+      $('resVerdict').textContent = 'Enter the listing price and your expected US sale price to see your profit.';
+      $('resBar').innerHTML = '';
+      $('resLegend').innerHTML = '';
+      renderMeta(i, r);
+    }
+
     function renderResults(i, r) {
+      const ok = hasInput(i);
+      document.body.classList.toggle('no-input', !ok);
+      if (!ok) { renderEmpty(i, r); return; }
       $('resLanded').textContent = fmtUSD(r.landedCostUSD);
       $('resNetProceeds').textContent = fmtUSD(r.netProceedsUSD);
       $('resBreakEven').textContent = fmtUSD(r.breakEvenPerUnit);
@@ -975,11 +1022,10 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
 
       renderBar(i, r);
 
-      $('parcelHint').textContent = i.autoIntl
-        ? `${i.weightG}g → about ${fmtJPY(r.intlJPY)} international shipping (auto estimate).`
-        : `${i.weightG}g · international shipping set manually to ${fmtJPY(r.intlJPY)}.`;
-      $('tuneSummary').textContent =
-        `${PROXY_LABEL[i.proxyService] || 'Proxy'} · FX ${i.fxRate} · Duty ${i.dutyPct}% · Fee ${i.platformFeePct}%`;
+      renderMeta(i, r);
+      if (i.autoIntl && i.weightG <= 0) {
+        $('resVerdict').textContent += ' Shipping isn’t included yet — pick a parcel type.';
+      }
     }
 
     function syncChips() {
@@ -1016,7 +1062,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       const auto = $('autoIntl').checked;
       const field = $('intlJPY');
       field.readOnly = auto;
-      if (auto) field.value = estimateIntlShipping(num($('weightG').value));
+      if (auto) { const w = num($('weightG').value); field.value = w > 0 ? estimateIntlShipping(w) : ''; }
     }
 
     function onSegChange(id) {
@@ -1037,7 +1083,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
 
     function applySettingsToCalculator() {
       const s = loadSettings();
-      $('fxRate').value = s.fx;
+      $('fxRate').value = currentFx();
       $('dutyPct').value = s.dutyPct;
       $('platformFeePct').value = s.platformFeePct;
       $('outboundUSD').value = s.outboundUSD;
@@ -1050,6 +1096,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
     /* ---------- Quick fill ---------- */
     function fireInput(id) {
       if (id === 'weightG') updateIntlField();
+      if (id === 'fxRate') { fxTouched = true; renderFxStatus(); }
       if (id === 'proxyFeeItem' || id === 'proxyFeeOrder') setSeg('proxyService', 'custom');
       recompute();
     }
@@ -1071,23 +1118,30 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       showToast('Price set to ' + fmtJPY(yen));
     }
 
-    async function fetchLiveFx() {
+    async function fetchLiveFx(manual) {
       const btn = $('liveFx');
-      btn.textContent = '…';
+      if (manual) btn.textContent = '…';
       try {
-        const res = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY');
+        const res = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY', { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         const rate = data && data.rates && data.rates.JPY;
-        if (!rate) throw new Error('no rate');
-        $('fxRate').value = Math.round(rate * 100) / 100;
+        if (!(rate > 0)) throw new Error('no rate');
+        liveFx = { rate: Math.round(rate * 100) / 100, at: Date.now(), date: data.date };
+        try { localStorage.setItem('arb_fx_live', JSON.stringify(liveFx)); } catch {}
+        if (manual) fxTouched = false;
+        if (!fxTouched) $('fxRate').value = liveFx.rate;
         recompute();
-        showToast('FX set to ' + $('fxRate').value + ' JPY/USD');
+        if (manual) showToast('FX updated to ' + liveFx.rate + ' JPY/USD');
       } catch {
-        showToast('Couldn’t fetch the live rate — enter it manually');
+        if (manual) showToast('Couldn’t fetch the live rate');
       } finally {
-        btn.textContent = '↻ Live rate';
+        btn.textContent = '↻ Refresh live rate';
+        renderFxStatus();
       }
+    }
+    function refreshFxIfStale() {
+      if (!liveFx || Date.now() - liveFx.at > FX_TTL_MS) fetchLiveFx(false);
     }
 
     /* ---------- Tracker ---------- */
@@ -1165,6 +1219,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
 
     function savePositionFromCalculator() {
       const { i, r } = recompute();
+      if (!hasInput(i)) { showToast('Enter a price first'); return; }
       if (!i.cardName) {
         showToast('Add a card name first');
         $('cardName').focus();
@@ -1262,11 +1317,17 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         domesticJPY: DEFAULT_DOMESTIC_JPY, weightG: d.weightG, autoIntl: true, intlJPY: 0,
         saleUSD: d.saleUSD, platform: 'ebay', platformFeePct: s.platformFeePct,
         outboundUSD: d.outboundUSD != null ? d.outboundUSD : s.outboundUSD,
-        fxRate: s.fx, dutyPct: s.dutyPct
+        fxRate: currentFx(), dutyPct: s.dutyPct
       };
     }
 
+    let showSamples = false;
     function renderFeed() {
+      $('sampleBtn').textContent = showSamples ? 'Hide sample deals' : 'Show sample deals';
+      if (!showSamples) {
+        $('feedList').innerHTML = `<div class="empty lite">No deals yet.<br>Once the screening job is connected, qualifying listings will appear here. You can preview the layout with sample deals.</div>`;
+        return;
+      }
       $('feedList').innerHTML = FEED.map((d, n) => {
         const i = inputsFromDeal(d);
         const r = compute(i);
@@ -1350,6 +1411,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
     /* ---------- Copy summary ---------- */
     function copySummary() {
       const { i, r } = recompute();
+      if (!hasInput(i)) { showToast('Enter a price first'); return; }
       const lines = [
         `Koban — landed-cost summary`,
         `Card: ${i.cardName || '(unnamed)'}`,
@@ -1414,7 +1476,8 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         const stp = e.target.closest('.stp');
         if (stp) {
           const el = $(stp.dataset.target);
-          const next = Math.max(num(stp.dataset.min), num(el.value) + num(stp.dataset.step));
+          const base = el.value === '' && el.id === 'qty' ? 1 : num(el.value);
+          const next = Math.max(num(stp.dataset.min), base + num(stp.dataset.step));
           el.value = Math.round(next * 100) / 100;
           fireInput(el.id);
           return;
@@ -1433,7 +1496,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         } else if (chip.dataset.paste) {
           pastePrice();
         } else if (chip.id === 'liveFx') {
-          fetchLiveFx();
+          fetchLiveFx(true);
         }
       });
 
@@ -1442,14 +1505,12 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       $('resetBtn').addEventListener('click', () => {
         $('cardName').value = '';
         setSeg('sourceMarket', 'mercari');
-        $('priceJPY').value = 3000;
-        $('qty').value = 1;
-        $('saleUSD').value = 75;
-        $('weightG').value = DEFAULT_WEIGHT_G;
-        $('domesticJPY').value = DEFAULT_DOMESTIC_JPY;
+        ['priceJPY', 'qty', 'saleUSD', 'weightG', 'domesticJPY'].forEach((id) => { $(id).value = ''; });
         $('autoIntl').checked = true;
+        fxTouched = false;
         applySettingsToCalculator();
         recompute();
+        renderFxStatus();
         showToast('Calculator reset');
       });
 
@@ -1468,6 +1529,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         else if (action === 'delete') deletePosition(id);
       });
       $('seedBtn').addEventListener('click', seedExample);
+      $('sampleBtn').addEventListener('click', () => { showSamples = !showSamples; renderFeed(); });
       $('exportBtn').addEventListener('click', exportPositions);
       $('clearBtn').addEventListener('click', () => {
         if (!confirm('Delete ALL positions? This cannot be undone.')) return;
@@ -1518,6 +1580,9 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       initTrackerListeners();
       initSettingsListeners();
       renderRecent();
+      renderFxStatus();
+      refreshFxIfStale();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFxIfStale(); });
       updateIntlField();
       recompute();
       renderTracker();
