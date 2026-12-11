@@ -14,9 +14,11 @@ Enable GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / 
 
 ## What's in it
 
-- **Calculator**: net profit, ROI, landed cost, break-even US price, duty and fees
-- **Tracker**: positions from Sourced → In transit → In hand → Listed → Sold, with realized P&L
-- **Deal Feed**: sample table (stub until a backend exists)
+Liquid Glass UI, built phone-first.
+
+- **Calculator**: two steps (what you buy, what it sells for) with quick-fill chips, steppers, a paste-price button, a "price it for X% ROI" shortcut and a live FX rate. Net profit, ROI, landed cost, break-even price and a cost breakdown bar update as you type.
+- **Positions**: Sourced → In transit → In hand → Listed → Sold, with realized P&L
+- **Deals**: sample feed run through the same maths, with a Load button into the calculator (stub until a backend exists)
 - **Settings**: default FX, duty, platform fee, outbound shipping, proxy
 
 Full product, math, monetization, roadmap and risk notes are in the "Build docs" panel at the bottom of the page.

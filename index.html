@@ -2,200 +2,339 @@
 <!--
 ═══════════════════════════════════════════════════════════════════════════════
   KOBAN — Japan→US landed-cost arbitrage desk for Pokémon card resellers
-  Single-file build. Save as koban.html and open in any modern browser.
-  The full build docs are also rendered at the bottom of the page — scroll down
-  or expand the "Build docs" panel. Everything is inline: HTML, CSS, JS, logo.
+  Single-file build (index.html). Open in any modern browser, or host on GitHub
+  Pages. Everything is inline: HTML, CSS, JS, logo. Liquid Glass UI.
+  The full build docs are rendered at the bottom of the page ("Build docs").
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07080c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Koban" />
   <title>Koban — Pokémon card Japan→US arbitrage calculator</title>
   <meta name="description" content="Landed-cost calculator and position tracker for Pokémon card resellers importing from Japan. True net profit after proxy fees, shipping, 15% US duty, FX and marketplace fees." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20120%2076'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23FFE680'/%3E%3Cstop%20offset='.55'%20stop-color='%23F5C518'/%3E%3Cstop%20offset='1'%20stop-color='%23C99A0E'/%3E%3C/linearGradient%3E%3CclipPath%20id='c'%3E%3Cellipse%20cx='60'%20cy='38'%20rx='58'%20ry='36'/%3E%3C/clipPath%3E%3C/defs%3E%3Cellipse%20cx='60'%20cy='38'%20rx='58'%20ry='36'%20fill='url(%23g)'/%3E%3Cellipse%20cx='60'%20cy='38'%20rx='50'%20ry='30'%20fill='none'%20stroke='%23C99A0E'%20stroke-opacity='.55'%20stroke-width='2'/%3E%3Cg%20clip-path='url(%23c)'%3E%3Cpath%20d='M-6%2031L84%2031L84%2024L108%2038L84%2052L84%2045L-6%2045Z'%20fill='%230D0F14'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="assets/logo.jpg" />
   <style>
     :root {
-      --bg: #0d0f14;
-      --panel: #151922;
-      --panel-2: #1b2029;
-      --border: #262c38;
-      --text: #e6e9ef;
-      --muted: #8b93a7;
+      --bg: #07080c;
+      --panel: rgba(255,255,255,0.07);
+      --panel-2: rgba(255,255,255,0.08);
+      --border: rgba(255,255,255,0.14);
+      --text: #f2f4f8;
+      --muted: #9aa3b8;
       --accent: #f5c518;
-      --green: #22c55e;
-      --red: #ef4444;
-      --amber: #f59e0b;
-      --blue: #3b82f6;
-      --purple: #a855f7;
+      --accent-2: #ffe680;
+      --green: #34d399;
+      --red: #fb7185;
+      --amber: #fbbf24;
+      --blue: #60a5fa;
+      --purple: #c084fc;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { background: var(--bg); overflow-x: hidden; }
     body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      font-size: 14px;
-      line-height: 1.5;
+      margin: 0; min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text); font-size: 14px; line-height: 1.5;
     }
-    h1, h2 { margin: 0; font-weight: 600; }
-    h1 { font-size: 18px; }
-    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 14px; }
-    code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+    /* Colour field that the glass refracts */
+    body::before {
+      content: ""; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(38% 32% at 14% 8%,  rgba(245,197,24,0.38), transparent 70%),
+        radial-gradient(34% 34% at 92% 18%, rgba(96,165,250,0.30), transparent 70%),
+        radial-gradient(40% 40% at 72% 96%, rgba(192,132,252,0.28), transparent 70%),
+        radial-gradient(30% 30% at 4% 88%,  rgba(52,211,153,0.20), transparent 70%);
+      animation: drift 30s ease-in-out infinite alternate;
+    }
+    @keyframes drift { to { transform: translate3d(3%, 2%, 0) scale(1.07); } }
+    @media (prefers-reduced-motion: reduce) { body::before { animation: none; } * { transition: none !important; } }
 
-    .topbar {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 16px; padding: 14px 22px; border-bottom: 1px solid var(--border);
-      background: var(--panel); position: sticky; top: 0; z-index: 10; flex-wrap: wrap;
+    h1, h2, h3 { margin: 0; font-weight: 650; }
+    h1 { font-size: 20px; letter-spacing: -0.01em; }
+    code { background: rgba(255,255,255,0.1); padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+
+    /* ───────── Liquid Glass ───────── */
+    .glass {
+      position: relative;
+      background: linear-gradient(145deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.09));
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      backdrop-filter: blur(26px) saturate(180%);
+      border: 1px solid rgba(255,255,255,0.13);
+      border-radius: 28px;
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,0.42),
+        inset 1px 0 0 rgba(255,255,255,0.12),
+        inset 0 -1px 0 rgba(0,0,0,0.28),
+        0 14px 44px rgba(0,0,0,0.42);
     }
+    .glass::before {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: radial-gradient(120% 60% at 18% -12%, rgba(255,255,255,0.22), transparent 55%);
+      mix-blend-mode: screen; opacity: 0.7;
+    }
+    .glass > * { position: relative; z-index: 1; }
+    .lite {
+      background: linear-gradient(145deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.11);
+      border-radius: 20px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 16px rgba(0,0,0,0.25);
+    }
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .glass { background: #151922; }
+    }
+
+    /* ───────── Layout ───────── */
+    .top { max-width: 1120px; margin: 0 auto; padding: 18px 20px 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .logo { display: block; width: 38px; height: 38px; }
-    .brand .sub { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
-
-    .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
-    .tab {
-      background: transparent; border: 1px solid transparent; color: var(--muted);
-      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;
-    }
-    .tab:hover { color: var(--text); background: var(--panel-2); }
-    .tab.active { color: #111; background: var(--accent); }
-
-    main { max-width: 1180px; margin: 0 auto; padding: 22px; }
+    .logo { display: block; width: 44px; height: 30px; filter: drop-shadow(0 4px 10px rgba(245,197,24,0.35)); }
+    .brand .sub { display: block; color: var(--muted); font-weight: 450; font-size: 12px; letter-spacing: 0; }
+    main { max-width: 1120px; margin: 0 auto; padding: 14px 20px 190px; }
     .panel.hidden { display: none; }
+    .calc { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 18px; align-items: start; }
+    .col { display: flex; flex-direction: column; gap: 18px; }
+    .sticky { position: sticky; top: 16px; }
+    @media (max-width: 979px) { .calc { grid-template-columns: minmax(0, 1fr); } .sticky { position: static; } }
+    .card { padding: 20px; }
+    .card.narrow { max-width: 480px; }
 
-    .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    @media (max-width: 860px) { .calc-grid { grid-template-columns: 1fr; } }
-
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
-    .card.narrow { max-width: 460px; }
-
-    label { display: block; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
-    input, select {
-      display: block; width: 100%; margin-top: 5px; padding: 9px 11px;
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
-      color: var(--text); font-size: 14px; font-family: inherit;
+    .step-title { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .step-num {
+      width: 28px; height: 28px; flex: none; border-radius: 50%;
+      display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #1a1405;
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 4px 14px rgba(245,197,24,0.35);
     }
-    input:focus, select:focus { outline: none; border-color: var(--accent); }
-    input[readonly] { opacity: 0.65; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; margin-bottom: 12px; }
-    .check input { width: auto; margin: 0; }
-    .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+    .step-title h2 { font-size: 17px; line-height: 1.2; }
+    .step-title p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
 
-    .results {
-      margin-top: 18px; background: linear-gradient(180deg, var(--panel) 0%, #12161d 100%);
-      border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    /* ───────── Fields ───────── */
+    .field { margin-bottom: 18px; }
+    .field:last-child { margin-bottom: 0; }
+    .lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 7px; }
+    .lbl small { font-weight: 450; opacity: 0.85; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .input {
+      display: flex; align-items: center; gap: 8px; padding: 0 14px;
+      background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.12); border-radius: 15px;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.35); transition: border-color .15s, box-shadow .15s;
     }
-    .result-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .result-head h2 { margin: 0; }
+    .input:focus-within { border-color: var(--accent); box-shadow: inset 0 2px 6px rgba(0,0,0,0.35), 0 0 0 3px rgba(245,197,24,0.18); }
+    .input input, .input select {
+      flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--text);
+      font: inherit; font-size: 17px; padding: 12px 0; font-variant-numeric: tabular-nums;
+    }
+    .input select option { color: #111; }
+    .input input[readonly] { opacity: 0.55; }
+    .input .pre, .input .suf { color: var(--muted); font-weight: 600; }
+    input[type=number] { -moz-appearance: textfield; }
+    input[type=number]::-webkit-outer-spin-button, input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .stp {
+      width: 30px; height: 30px; flex: none; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.08); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);
+    }
+    .stp:active { transform: scale(0.92); }
+    .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+
+    .seg { display: flex; gap: 4px; padding: 4px; background: rgba(0,0,0,0.26); border: 1px solid rgba(255,255,255,0.1); border-radius: 17px; }
+    .seg button {
+      flex: 1; padding: 10px 6px; border: 0; border-radius: 13px; background: transparent; color: var(--muted);
+      font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s;
+    }
+    .seg button.on {
+      color: #fff; background: linear-gradient(180deg, rgba(255,255,255,0.24), rgba(255,255,255,0.08));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 10px rgba(0,0,0,0.35);
+    }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; align-items: center; }
+    .chips .tiny { font-size: 11px; color: var(--muted); margin-right: 2px; }
+    .chip {
+      padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.07); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.22); transition: background .15s;
+    }
+    .chip:hover { background: rgba(255,255,255,0.14); }
+    .chip:active { transform: scale(0.96); }
+    .chip.on { background: rgba(245,197,24,0.22); border-color: rgba(245,197,24,0.6); color: var(--accent-2); }
+    .chip.gold { background: rgba(245,197,24,0.14); border-color: rgba(245,197,24,0.4); color: var(--accent-2); }
+
+    .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; font-weight: 600; margin-bottom: 12px; cursor: pointer; }
+    .switch input {
+      -webkit-appearance: none; appearance: none; width: 48px; height: 30px; flex: none; margin: 0; border-radius: 999px; cursor: pointer;
+      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.14); position: relative; transition: background .2s;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .switch input::after {
+      content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%;
+      background: linear-gradient(180deg, #fff, #dfe3ea); box-shadow: 0 2px 6px rgba(0,0,0,0.4); transition: transform .2s;
+    }
+    .switch input:checked { background: var(--accent); }
+    .switch input:checked::after { transform: translateX(18px); }
+
+    details.tune > summary {
+      cursor: pointer; list-style: none; user-select: none; padding: 18px 20px; display: flex; align-items: center; gap: 12px;
+    }
+    details.tune > summary::-webkit-details-marker { display: none; }
+    details.tune > summary .tt { font-weight: 650; font-size: 15px; }
+    details.tune > summary .ts { display: block; color: var(--muted); font-size: 12px; font-weight: 450; margin-top: 1px; }
+    details.tune > summary .chev { margin-left: auto; width: 20px; height: 20px; flex: none; transition: transform .2s; color: var(--muted); }
+    details.tune[open] > summary .chev { transform: rotate(180deg); }
+    details.tune .tune-body { padding: 0 20px 20px; }
+    .group-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 6px 0 12px; }
+    .group-title:not(:first-child) { margin-top: 24px; }
+
+    /* ───────── Results ───────── */
+    .results { padding: 22px 20px 20px; }
+    .res-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+    .hero { font-size: clamp(40px, 10vw, 56px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; margin-top: 4px; }
+    .hero.pos, .pos { color: var(--green); }
+    .hero.neg, .neg { color: var(--red); }
+    .res-side { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .roi-big { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .roi-big small { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.06em; margin-left: 3px; }
     .badge {
-      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; padding: 5px 10px;
-      border-radius: 20px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+      font-size: 11px; font-weight: 800; letter-spacing: 0.1em; padding: 6px 12px; border-radius: 999px;
+      background: rgba(255,255,255,0.1); color: var(--muted); border: 1px solid rgba(255,255,255,0.14);
     }
-    .badge.good { background: rgba(34,197,94,0.12); color: var(--green); border-color: rgba(34,197,94,0.35); }
-    .badge.warn { background: rgba(245,158,11,0.12); color: var(--amber); border-color: rgba(245,158,11,0.35); }
-    .badge.bad  { background: rgba(239,68,68,0.12); color: var(--red); border-color: rgba(239,68,68,0.35); }
+    .badge.good { background: rgba(52,211,153,0.16); color: var(--green); border-color: rgba(52,211,153,0.45); }
+    .badge.warn { background: rgba(251,191,36,0.16); color: var(--amber); border-color: rgba(251,191,36,0.45); }
+    .badge.bad  { background: rgba(251,113,133,0.16); color: var(--red); border-color: rgba(251,113,133,0.45); }
+    .verdict { margin: 12px 0 18px; font-size: 13px; color: var(--muted); }
 
-    .result-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-    @media (max-width: 860px) { .result-grid { grid-template-columns: repeat(2, 1fr); } }
-    .metric {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
-      padding: 12px; display: flex; flex-direction: column; gap: 4px;
-    }
-    .metric .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-    .metric .value { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .metric.big .value { font-size: 26px; color: var(--accent); }
-    .metric .value.pos { color: var(--green); }
-    .metric .value.neg { color: var(--red); }
-    .verdict { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+    .stack { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: rgba(0,0,0,0.3); box-shadow: inset 0 2px 4px rgba(0,0,0,0.4); gap: 2px; }
+    .stack i { display: block; height: 100%; min-width: 3px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 18px; font-size: 11.5px; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .legend em { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
-    .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    @media (max-width: 520px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    .metric { padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; border-radius: 16px; }
+    .metric .label { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 650; }
+    .metric .value { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+    .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
     .btn {
-      padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--panel-2); color: var(--text); font-size: 13px; font-weight: 600;
-      cursor: pointer; font-family: inherit;
+      padding: 12px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16);
+      background: linear-gradient(180deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06)); color: var(--text);
+      font: inherit; font-size: 14px; font-weight: 650; cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 14px rgba(0,0,0,0.25);
     }
-    .btn:hover { border-color: var(--muted); }
-    .btn.primary { background: var(--accent); color: #111; border-color: var(--accent); }
-    .btn.primary:hover { filter: brightness(1.08); }
-    .btn.ghost { background: transparent; color: var(--muted); }
+    .btn:hover { border-color: rgba(255,255,255,0.3); }
+    .btn:active { transform: scale(0.97); }
+    .btn.primary {
+      background: linear-gradient(180deg, #ffe680, #f5c518 55%, #d9a90f); color: #1a1405; border-color: rgba(255,230,128,0.8);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 6px 22px rgba(245,197,24,0.35);
+    }
+    .btn.ghost { background: transparent; color: var(--muted); box-shadow: none; }
+    .btn.small { padding: 8px 14px; font-size: 12.5px; }
+    .btn.danger:hover { color: var(--red); border-color: var(--red); }
+    .btn.grow { flex: 1; }
 
+    /* ───────── Tracker / Feed cards ───────── */
     .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
-    @media (max-width: 860px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 720px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } }
+    .summary-grid .metric { padding: 14px 16px; }
+    .summary-grid .metric .value { font-size: 20px; }
+    .list { display: flex; flex-direction: column; gap: 12px; }
+    .item { padding: 16px; }
+    .item-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .item-name { font-weight: 650; font-size: 15px; }
+    .item-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .item-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 0; }
+    .item-nums.four { grid-template-columns: repeat(4, 1fr); }
+    @media (max-width: 520px) { .item-nums.four { grid-template-columns: repeat(2, 1fr); } }
+    .item-nums div span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 650; }
+    .item-nums div b { font-size: 15px; font-variant-numeric: tabular-nums; }
+    .item-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .progress { display: flex; gap: 4px; margin-top: 14px; }
+    .progress i { flex: 1; height: 5px; border-radius: 99px; background: rgba(255,255,255,0.12); }
+    .progress i.done { background: var(--accent); box-shadow: 0 0 10px rgba(245,197,24,0.5); }
+    .progress i.done.sold { background: var(--green); box-shadow: 0 0 10px rgba(52,211,153,0.5); }
+    .empty { text-align: center; color: var(--muted); padding: 34px 20px; }
+    .pill { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.07em; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+    .pill.sourced { background: rgba(154,163,184,0.18); color: var(--muted); }
+    .pill.transit { background: rgba(96,165,250,0.18); color: var(--blue); }
+    .pill.hand    { background: rgba(251,191,36,0.18); color: var(--amber); }
+    .pill.listed  { background: rgba(192,132,252,0.18); color: var(--purple); }
+    .pill.sold    { background: rgba(52,211,153,0.18); color: var(--green); }
+    .tab-actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 
-    .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 11px 14px; text-align: left; white-space: nowrap; }
-    thead th {
-      color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
-      border-bottom: 1px solid var(--border); background: var(--panel-2);
+    /* ───────── Dock (tab bar) + mini result ───────── */
+    .dock {
+      position: fixed; left: 50%; transform: translateX(-50%); z-index: 30;
+      bottom: calc(12px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 24px));
+      display: flex; gap: 2px; padding: 6px; border-radius: 28px;
     }
-    tbody tr { border-bottom: 1px solid var(--border); }
-    tbody tr:last-child { border-bottom: none; }
-    tbody tr:hover { background: rgba(255,255,255,0.02); }
-    td.empty { text-align: center; color: var(--muted); padding: 26px; }
-    .good-text { color: var(--green); font-weight: 600; }
-    .bad-text { color: var(--red); font-weight: 600; }
-
-    .pill { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; padding: 3px 8px; border-radius: 20px; }
-    .pill.sourced { background: rgba(139,147,167,0.15); color: var(--muted); }
-    .pill.transit { background: rgba(59,130,246,0.15); color: var(--blue); }
-    .pill.hand    { background: rgba(245,158,11,0.15); color: var(--amber); }
-    .pill.listed  { background: rgba(168,85,247,0.15); color: var(--purple); }
-    .pill.sold    { background: rgba(34,197,94,0.15); color: var(--green); }
-
-    .row-btn {
-      background: transparent; border: 1px solid var(--border); color: var(--muted);
-      padding: 4px 9px; border-radius: 6px; font-size: 11px; cursor: pointer;
-      margin-right: 4px; font-family: inherit;
+    .tab {
+      flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 22px;
+      border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; transition: color .15s, background .15s;
     }
-    .row-btn:hover { color: var(--text); border-color: var(--muted); }
-    .row-btn.danger:hover { color: var(--red); border-color: var(--red); }
+    .tab svg { width: 22px; height: 22px; }
+    .tab.active {
+      color: var(--accent-2);
+      background: linear-gradient(180deg, rgba(255,255,255,0.2), rgba(255,255,255,0.06));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
+    }
+    .mini {
+      position: fixed; left: 50%; transform: translateX(-50%); z-index: 29; display: none; align-items: center; justify-content: space-between; gap: 12px;
+      bottom: calc(86px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 24px)); padding: 10px 18px; border-radius: 24px; cursor: pointer;
+    }
+    .mini .m-val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .mini .m-side { display: flex; align-items: center; gap: 10px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    @media (max-width: 979px) { body[data-tab="calculator"]:not(.results-visible) .mini { display: flex; } }
+
+    /* ───────── Toast / dialog ───────── */
+    .toast {
+      position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translate(-50%, -30px); opacity: 0; pointer-events: none; z-index: 60; padding: 11px 20px; border-radius: 999px;
+      font-weight: 650; font-size: 13px; transition: transform .3s cubic-bezier(.2,.9,.3,1.2), opacity .2s; max-width: calc(100% - 32px);
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+    dialog.glass { color: var(--text); padding: 24px; width: min(380px, calc(100% - 32px)); margin: auto; border: 1px solid rgba(255,255,255,0.16); }
+    dialog::backdrop { background: rgba(5,6,10,0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+    dialog h2 { font-size: 18px; margin-bottom: 4px; }
+    dialog .preview { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
 
     .footer {
-      max-width: 1180px; margin: 0 auto; padding: 18px 22px 40px;
-      display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      max-width: 1120px; margin: 0 auto; padding: 0 20px 24px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
       font-size: 11px; color: var(--muted);
     }
 
-    /* Build docs panel */
-    .docs {
-      max-width: 1180px; margin: 0 auto 40px; padding: 0 22px;
-    }
-    .docs details {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 0 18px;
-    }
-    .docs summary {
-      cursor: pointer; padding: 14px 0; font-weight: 600; color: var(--accent);
-      list-style: none; user-select: none;
-    }
+    /* ───────── Build docs ───────── */
+    .docs { max-width: 1120px; margin: 0 auto 28px; padding: 0 20px; }
+    .docs details { border-radius: 24px; padding: 0 20px; }
+    .docs summary { cursor: pointer; padding: 16px 0; font-weight: 650; color: var(--accent-2); list-style: none; user-select: none; }
     .docs summary::-webkit-details-marker { display: none; }
     .docs summary::before { content: "▸ "; display: inline-block; transition: transform 0.15s; }
     .docs details[open] summary::before { transform: rotate(90deg); }
-    .docs .doc-body { padding: 4px 0 18px; color: var(--text); font-size: 13px; line-height: 1.65; }
-    .docs h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 22px 0 8px; }
+    .docs .doc-body { padding: 4px 0 20px; font-size: 13px; line-height: 1.65; }
+    .docs h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 24px 0 8px; }
     .docs h4 { font-size: 13px; margin: 16px 0 6px; }
     .docs p { margin: 0 0 10px; }
-    .docs ul { margin: 0 0 10px; padding-left: 20px; }
+    .docs ul, .docs ol { margin: 0 0 10px; padding-left: 20px; }
     .docs li { margin-bottom: 4px; }
     .docs .formula {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
-      padding: 12px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px; line-height: 1.55; white-space: pre; overflow-x: auto;
-      margin: 8px 0 12px;
+      background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; white-space: pre; overflow-x: auto; margin: 8px 0 12px;
     }
-    .docs table { font-size: 12px; margin: 8px 0 12px; }
-    .docs table th, .docs table td { padding: 7px 10px; white-space: normal; }
-    .docs table thead th { background: transparent; }
-    .docs .tag {
-      display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px;
-      border-radius: 10px; background: var(--panel-2); color: var(--muted); margin-right: 6px;
-    }
+    .docs table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0 12px; }
+    .docs table th, .docs table td { padding: 8px 10px; text-align: left; vertical-align: top; }
+    .docs table thead th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); }
+    .docs table tbody tr { border-bottom: 1px solid rgba(255,255,255,0.07); }
+    .docs table tbody tr:last-child { border-bottom: none; }
+    .docs .tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,0.1); color: var(--muted); margin-right: 6px; }
   </style>
 </head>
-<body>
+<body data-tab="calculator">
 
-  <header class="topbar">
+  <header class="top">
     <div class="brand">
       <svg class="logo" viewBox="0 0 120 76" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Koban">
         <defs>
@@ -204,9 +343,7 @@
             <stop offset="0.55" stop-color="#F5C518"/>
             <stop offset="1" stop-color="#C99A0E"/>
           </linearGradient>
-          <clipPath id="coinClip">
-            <ellipse cx="60" cy="38" rx="58" ry="36"/>
-          </clipPath>
+          <clipPath id="coinClip"><ellipse cx="60" cy="38" rx="58" ry="36"/></clipPath>
         </defs>
         <ellipse cx="60" cy="38" rx="58" ry="36" fill="url(#gold)"/>
         <ellipse cx="60" cy="38" rx="50" ry="30" fill="none" stroke="#C99A0E" stroke-opacity="0.55" stroke-width="2"/>
@@ -214,133 +351,213 @@
           <path d="M -6 31 L 84 31 L 84 24 L 108 38 L 84 52 L 84 45 L -6 45 Z" fill="#0D0F14"/>
         </g>
       </svg>
-      <div>
-        <h1>Koban <span class="sub">Japan→US arbitrage desk</span></h1>
-      </div>
+      <h1>Koban <span class="sub">Japan→US arbitrage desk</span></h1>
     </div>
-    <nav class="tabs">
-      <button class="tab active" data-tab="calculator">Calculator</button>
-      <button class="tab" data-tab="tracker">Tracker</button>
-      <button class="tab" data-tab="feed">Deal Feed</button>
-      <button class="tab" data-tab="settings">Settings</button>
-    </nav>
   </header>
 
   <main>
     <!-- ============ CALCULATOR ============ -->
     <section class="panel" id="tab-calculator">
-      <div class="calc-grid">
-        <div class="card">
-          <h2>1 · Source (Japan)</h2>
-          <label>Card name
-            <input id="cardName" placeholder="e.g. Charizard VMAX 020/189" />
-          </label>
-          <label>Marketplace
-            <select id="sourceMarket">
-              <option value="mercari">Mercari Japan</option>
-              <option value="surugaya">Suruga-ya</option>
-              <option value="yahoo">Yahoo Auctions</option>
-            </select>
-          </label>
-          <div class="row">
-            <label>Item price (JPY)
-              <input id="priceJPY" type="number" min="0" step="1" value="3000" />
-            </label>
-            <label>Quantity
-              <input id="qty" type="number" min="1" step="1" value="1" />
-            </label>
+      <div class="calc">
+        <div class="col">
+
+          <!-- Step 1 -->
+          <div class="card glass">
+            <div class="step-title">
+              <span class="step-num">1</span>
+              <div><h2>What are you buying?</h2><p>Find the listing in Japan, then fill these in.</p></div>
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="cardName">Card or product <small>optional</small></label>
+              <div class="input"><input id="cardName" list="recentCards" placeholder="e.g. Charizard VMAX 020/189" autocomplete="off" /></div>
+              <datalist id="recentCards"></datalist>
+            </div>
+
+            <div class="field">
+              <span class="lbl">Where is it listed?</span>
+              <div class="seg" data-target="sourceMarket">
+                <button type="button" data-v="mercari" class="on">Mercari</button>
+                <button type="button" data-v="surugaya">Suruga-ya</button>
+                <button type="button" data-v="yahoo">Yahoo Auctions</button>
+              </div>
+              <input type="hidden" id="sourceMarket" value="mercari" />
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="priceJPY">Listing price <small>per item, in yen</small></label>
+              <div class="input">
+                <button type="button" class="stp" data-step="-500" data-target="priceJPY" data-min="0" aria-label="Decrease price">−</button>
+                <span class="pre">¥</span>
+                <input id="priceJPY" type="number" inputmode="decimal" min="0" step="1" value="3000" />
+                <button type="button" class="stp" data-step="500" data-target="priceJPY" data-min="0" aria-label="Increase price">+</button>
+              </div>
+              <div class="chips">
+                <button type="button" class="chip" data-set="priceJPY" data-val="500">¥500</button>
+                <button type="button" class="chip" data-set="priceJPY" data-val="1000">¥1,000</button>
+                <button type="button" class="chip" data-set="priceJPY" data-val="3000">¥3,000</button>
+                <button type="button" class="chip" data-set="priceJPY" data-val="5000">¥5,000</button>
+                <button type="button" class="chip" data-set="priceJPY" data-val="10000">¥10,000</button>
+                <button type="button" class="chip gold" data-paste="1">📋 Paste price</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="qty">Quantity</label>
+              <div class="input">
+                <button type="button" class="stp" data-step="-1" data-target="qty" data-min="1" aria-label="Decrease quantity">−</button>
+                <input id="qty" type="number" inputmode="numeric" min="1" step="1" value="1" style="text-align:center" />
+                <button type="button" class="stp" data-step="1" data-target="qty" data-min="1" aria-label="Increase quantity">+</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="lbl">What's in the parcel? <small>sets weight → shipping</small></span>
+              <div class="chips" style="margin-top:0">
+                <button type="button" class="chip" data-set="weightG" data-val="300">Singles</button>
+                <button type="button" class="chip" data-set="weightG" data-val="450">Graded slab</button>
+                <button type="button" class="chip" data-set="weightG" data-val="900">Booster box</button>
+                <button type="button" class="chip" data-set="weightG" data-val="1800">2 boxes</button>
+              </div>
+              <p class="hint" id="parcelHint"></p>
+            </div>
           </div>
-          <label>Proxy service
-            <select id="proxyService">
-              <option value="zenmarket">ZenMarket (¥300/item)</option>
-              <option value="buyee">Buyee (¥500/order)</option>
-              <option value="fromjapan">FromJapan (¥300/order)</option>
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          <div class="row">
-            <label>Proxy fee / item (JPY)
-              <input id="proxyFeeItem" type="number" min="0" value="300" />
-            </label>
-            <label>Proxy fee / order (JPY)
-              <input id="proxyFeeOrder" type="number" min="0" value="0" />
-            </label>
+
+          <!-- Step 2 -->
+          <div class="card glass">
+            <div class="step-title">
+              <span class="step-num">2</span>
+              <div><h2>What will it sell for?</h2><p>Your expected US price per unit.</p></div>
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="saleUSD">US sale price <small>per unit, in dollars</small></label>
+              <div class="input">
+                <button type="button" class="stp" data-step="-5" data-target="saleUSD" data-min="0" aria-label="Decrease sale price">−</button>
+                <span class="pre">$</span>
+                <input id="saleUSD" type="number" inputmode="decimal" min="0" step="0.01" value="75" />
+                <button type="button" class="stp" data-step="5" data-target="saleUSD" data-min="0" aria-label="Increase sale price">+</button>
+              </div>
+              <div class="chips">
+                <button type="button" class="chip" data-set="saleUSD" data-val="10">$10</button>
+                <button type="button" class="chip" data-set="saleUSD" data-val="25">$25</button>
+                <button type="button" class="chip" data-set="saleUSD" data-val="50">$50</button>
+                <button type="button" class="chip" data-set="saleUSD" data-val="100">$100</button>
+                <button type="button" class="chip" data-set="saleUSD" data-val="250">$250</button>
+              </div>
+              <div class="chips">
+                <span class="tiny">Or price it for</span>
+                <button type="button" class="chip gold" data-roi="0">break-even</button>
+                <button type="button" class="chip gold" data-roi="20">20% ROI</button>
+                <button type="button" class="chip gold" data-roi="30">30% ROI</button>
+                <button type="button" class="chip gold" data-roi="50">50% ROI</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="lbl">Where will you sell it?</span>
+              <div class="seg" data-target="platform">
+                <button type="button" data-v="ebay" class="on">eBay</button>
+                <button type="button" data-v="tcgplayer">TCGplayer</button>
+                <button type="button" data-v="direct">Direct</button>
+              </div>
+              <input type="hidden" id="platform" value="ebay" />
+              <p class="hint">Fee auto-fills: eBay 12.5% · TCGplayer 10.25% · Direct 0%.</p>
+            </div>
           </div>
-          <div class="row">
-            <label>Domestic JP shipping (JPY)
-              <input id="domesticJPY" type="number" min="0" value="500" />
-            </label>
-            <label>Package weight (g)
-              <input id="weightG" type="number" min="0" value="300" />
-            </label>
-          </div>
-          <label class="check">
-            <input id="autoIntl" type="checkbox" checked />
-            Auto-estimate international shipping
-          </label>
-          <label>International shipping (JPY)
-            <input id="intlJPY" type="number" min="0" value="2500" readonly />
-          </label>
+
+          <!-- Fine-tune -->
+          <details class="card glass tune" id="tune" style="padding:0">
+            <summary>
+              <div><span class="tt">Fine-tune costs</span><span class="ts" id="tuneSummary"></span></div>
+              <svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8l5 5 5-5"/></svg>
+            </summary>
+            <div class="tune-body">
+              <div class="group-title">Proxy &amp; shipping</div>
+              <div class="field">
+                <span class="lbl">Proxy service</span>
+                <div class="seg" data-target="proxyService">
+                  <button type="button" data-v="zenmarket" class="on">ZenMarket</button>
+                  <button type="button" data-v="buyee">Buyee</button>
+                  <button type="button" data-v="fromjapan">FromJapan</button>
+                  <button type="button" data-v="custom">Custom</button>
+                </div>
+                <input type="hidden" id="proxyService" value="zenmarket" />
+                <p class="hint">ZenMarket ¥300/item · Buyee ¥500/order · FromJapan ¥300/order</p>
+              </div>
+              <div class="row field">
+                <div><label class="lbl" for="proxyFeeItem">Proxy fee / item</label><div class="input"><span class="pre">¥</span><input id="proxyFeeItem" type="number" inputmode="decimal" min="0" value="300" /></div></div>
+                <div><label class="lbl" for="proxyFeeOrder">Proxy fee / order</label><div class="input"><span class="pre">¥</span><input id="proxyFeeOrder" type="number" inputmode="decimal" min="0" value="0" /></div></div>
+              </div>
+              <div class="row field">
+                <div><label class="lbl" for="domesticJPY">Domestic JP shipping</label><div class="input"><span class="pre">¥</span><input id="domesticJPY" type="number" inputmode="decimal" min="0" value="500" /></div></div>
+                <div><label class="lbl" for="weightG">Package weight</label><div class="input"><input id="weightG" type="number" inputmode="decimal" min="0" value="300" /><span class="suf">g</span></div></div>
+              </div>
+              <label class="switch">
+                <span>Auto-estimate international shipping</span>
+                <input id="autoIntl" type="checkbox" checked />
+              </label>
+              <div class="field">
+                <label class="lbl" for="intlJPY">International shipping</label>
+                <div class="input"><span class="pre">¥</span><input id="intlJPY" type="number" inputmode="decimal" min="0" value="2500" readonly /></div>
+              </div>
+
+              <div class="group-title">Rates &amp; US costs</div>
+              <div class="row field">
+                <div>
+                  <label class="lbl" for="fxRate">FX <small>¥ per $</small></label>
+                  <div class="input"><input id="fxRate" type="number" inputmode="decimal" min="1" step="0.1" value="150" /></div>
+                  <div class="chips"><button type="button" class="chip gold" id="liveFx">↻ Live rate</button></div>
+                </div>
+                <div>
+                  <label class="lbl" for="dutyPct">Import duty</label>
+                  <div class="input"><input id="dutyPct" type="number" inputmode="decimal" min="0" step="0.1" value="15" /><span class="suf">%</span></div>
+                </div>
+              </div>
+              <div class="row field">
+                <div><label class="lbl" for="platformFeePct">Platform fee</label><div class="input"><input id="platformFeePct" type="number" inputmode="decimal" min="0" step="0.1" value="12.5" /><span class="suf">%</span></div></div>
+                <div><label class="lbl" for="outboundUSD">Outbound ship / unit</label><div class="input"><span class="pre">$</span><input id="outboundUSD" type="number" inputmode="decimal" min="0" step="0.01" value="5" /></div></div>
+              </div>
+              <p class="hint">Duty default 15% (HTS 9504.40.0000, Japan origin, effective Apr 2025). FX and duty are inputs, not constants — check them before a big buy.</p>
+            </div>
+          </details>
         </div>
 
-        <div class="card">
-          <h2>2 · Exit (US)</h2>
-          <label>Expected US sale price / unit (USD)
-            <input id="saleUSD" type="number" min="0" step="0.01" value="75" />
-          </label>
-          <label>Platform
-            <select id="platform">
-              <option value="ebay">eBay</option>
-              <option value="tcgplayer">TCGplayer</option>
-              <option value="direct">Direct / other</option>
-            </select>
-          </label>
-          <div class="row">
-            <label>Platform fee (%)
-              <input id="platformFeePct" type="number" min="0" step="0.1" value="12.5" />
-            </label>
-            <label>Outbound shipping / unit (USD)
-              <input id="outboundUSD" type="number" min="0" step="0.01" value="5" />
-            </label>
-          </div>
-          <div class="row">
-            <label>FX (JPY per USD)
-              <input id="fxRate" type="number" min="1" step="0.1" value="150" />
-            </label>
-            <label>Duty rate (%)
-              <input id="dutyPct" type="number" min="0" step="0.1" value="15" />
-            </label>
-          </div>
-          <p class="hint">
-            Duty default 15% (HTS 9504.40.0000, Japan origin, effective Apr 2025).
-            FX and duty are editable — treat them as inputs, not constants.
-          </p>
-        </div>
-      </div>
+        <!-- Results -->
+        <div class="col sticky">
+          <div class="results glass" id="results">
+            <div class="res-top">
+              <div>
+                <div class="eyebrow">Net profit</div>
+                <div class="hero" id="resProfit">—</div>
+              </div>
+              <div class="res-side">
+                <span id="resBadge" class="badge">—</span>
+                <div class="roi-big"><span id="resRoi">—</span><small>ROI</small></div>
+              </div>
+            </div>
+            <p class="verdict" id="resVerdict"></p>
 
-      <div class="results">
-        <div class="result-head">
-          <h2>Result</h2>
-          <span id="resBadge" class="badge">—</span>
-        </div>
-        <div class="result-grid">
-          <div class="metric big">
-            <span class="label">Net profit</span>
-            <span class="value" id="resProfit">—</span>
+            <div class="eyebrow" style="margin-bottom:8px">Where the money goes</div>
+            <div class="stack" id="resBar"></div>
+            <div class="legend" id="resLegend"></div>
+
+            <div class="metrics">
+              <div class="metric lite"><span class="label">Landed cost</span><span class="value" id="resLanded">—</span></div>
+              <div class="metric lite"><span class="label">Break-even price</span><span class="value" id="resBreakEven">—</span></div>
+              <div class="metric lite"><span class="label">Profit / unit</span><span class="value" id="resPerUnit">—</span></div>
+              <div class="metric lite"><span class="label">Net proceeds</span><span class="value" id="resNetProceeds">—</span></div>
+              <div class="metric lite"><span class="label">Duty paid</span><span class="value" id="resDuty">—</span></div>
+              <div class="metric lite"><span class="label">Platform fees</span><span class="value" id="resFees">—</span></div>
+              <div class="metric lite" style="grid-column: 1 / -1"><span class="label">Total yen outlay</span><span class="value" id="resTotalJPY">—</span></div>
+            </div>
+
+            <div class="actions">
+              <button class="btn primary grow" id="saveBtn">Save as position</button>
+              <button class="btn" id="copyBtn">Copy summary</button>
+              <button class="btn ghost" id="resetBtn">Reset</button>
+            </div>
           </div>
-          <div class="metric"><span class="label">ROI</span><span class="value" id="resRoi">—</span></div>
-          <div class="metric"><span class="label">Landed cost</span><span class="value" id="resLanded">—</span></div>
-          <div class="metric"><span class="label">Net proceeds</span><span class="value" id="resNetProceeds">—</span></div>
-          <div class="metric"><span class="label">Break-even US price</span><span class="value" id="resBreakEven">—</span></div>
-          <div class="metric"><span class="label">Duty paid</span><span class="value" id="resDuty">—</span></div>
-          <div class="metric"><span class="label">Platform fees</span><span class="value" id="resFees">—</span></div>
-          <div class="metric"><span class="label">Total JPY outlay</span><span class="value" id="resTotalJPY">—</span></div>
-        </div>
-        <p class="verdict" id="resVerdict"></p>
-        <div class="actions">
-          <button class="btn primary" id="saveBtn">Save as Position</button>
-          <button class="btn" id="copyBtn">Copy summary</button>
-          <button class="btn ghost" id="resetBtn">Reset</button>
         </div>
       </div>
     </section>
@@ -348,23 +565,13 @@
     <!-- ============ TRACKER ============ -->
     <section class="panel hidden" id="tab-tracker">
       <div class="summary-grid">
-        <div class="metric"><span class="label">Open positions</span><span class="value" id="sumOpenCount">0</span></div>
-        <div class="metric"><span class="label">Capital deployed</span><span class="value" id="sumInvested">$0.00</span></div>
-        <div class="metric"><span class="label">Realized P&L</span><span class="value" id="sumRealized">$0.00</span></div>
-        <div class="metric"><span class="label">Avg realized ROI</span><span class="value" id="sumAvgRoi">0%</span></div>
+        <div class="metric glass"><span class="label">Open positions</span><span class="value" id="sumOpenCount">0</span></div>
+        <div class="metric glass"><span class="label">Capital deployed</span><span class="value" id="sumInvested">$0.00</span></div>
+        <div class="metric glass"><span class="label">Realized P&amp;L</span><span class="value" id="sumRealized">$0.00</span></div>
+        <div class="metric glass"><span class="label">Avg realized ROI</span><span class="value" id="sumAvgRoi">0%</span></div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Card</th><th>Status</th><th>Qty</th><th>Landed</th>
-              <th>Target</th><th>P&L</th><th>ROI</th><th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="trackerBody"></tbody>
-        </table>
-      </div>
-      <div class="actions">
+      <div class="list" id="trackerList"></div>
+      <div class="tab-actions">
         <button class="btn" id="seedBtn">Seed example data</button>
         <button class="btn" id="exportBtn">Export JSON</button>
         <button class="btn ghost" id="clearBtn">Clear all</button>
@@ -373,63 +580,43 @@
 
     <!-- ============ FEED (STUB) ============ -->
     <section class="panel hidden" id="tab-feed">
-      <p class="hint">
-        Sample feed. In production this table is generated by the screening job
-        (Apify scrape → spread engine). Default thresholds: ROI ≥ 20% and net
-        profit ≥ $15. Wire this to an API endpoint when the backend lands.
+      <p class="hint" style="margin:0 0 14px">
+        Sample feed — tap <b>Load</b> to drop a deal into the calculator. In production this list is generated by the
+        screening job (Apify scrape → spread engine). Default thresholds: ROI ≥ 20% and net profit ≥ $15.
       </p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Card</th><th>Source</th><th>JP price</th><th>Landed</th><th>US target</th><th>Net profit</th><th>ROI</th></tr>
-          </thead>
-          <tbody>
-            <tr><td>Charizard VMAX 020/189</td><td>Mercari</td><td>¥3,000</td><td>$47.50</td><td>$75.00</td><td class="good-text">+$13.13</td><td class="good-text">27.6%</td></tr>
-            <tr><td>VSTAR Universe Booster Box</td><td>Suruga-ya</td><td>¥12,000</td><td>$133.83</td><td>$210.00</td><td class="good-text">+$37.92</td><td class="good-text">28.3%</td></tr>
-            <tr><td>Pikachu 25th Promo (×3)</td><td>Yahoo</td><td>¥800 ea</td><td>$45.57</td><td>$25.00 ea</td><td class="good-text">+$5.06</td><td class="good-text">11.1%</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <div class="list" id="feedList"></div>
     </section>
 
     <!-- ============ SETTINGS ============ -->
     <section class="panel hidden" id="tab-settings">
-      <div class="card narrow">
-        <h2>Default assumptions</h2>
-        <label>FX (JPY per USD) <input id="setFx" type="number" step="0.1" /></label>
-        <label>Duty rate (%) <input id="setDuty" type="number" step="0.1" /></label>
-        <label>Platform fee (%) <input id="setPlatformFee" type="number" step="0.1" /></label>
-        <label>Outbound shipping / unit (USD) <input id="setOutbound" type="number" step="0.01" /></label>
-        <label>Default proxy
-          <select id="setProxy">
-            <option value="zenmarket">ZenMarket</option>
-            <option value="buyee">Buyee</option>
-            <option value="fromjapan">FromJapan</option>
-            <option value="custom">Custom</option>
-          </select>
-        </label>
+      <div class="card glass narrow">
+        <div class="step-title"><div><h2>Default assumptions</h2><p>Used every time you open the calculator or hit Reset.</p></div></div>
+        <div class="field"><label class="lbl" for="setFx">FX <small>¥ per $</small></label><div class="input"><input id="setFx" type="number" inputmode="decimal" step="0.1" /></div></div>
+        <div class="field"><label class="lbl" for="setDuty">Duty rate</label><div class="input"><input id="setDuty" type="number" inputmode="decimal" step="0.1" /><span class="suf">%</span></div></div>
+        <div class="field"><label class="lbl" for="setPlatformFee">Platform fee</label><div class="input"><input id="setPlatformFee" type="number" inputmode="decimal" step="0.1" /><span class="suf">%</span></div></div>
+        <div class="field"><label class="lbl" for="setOutbound">Outbound shipping / unit</label><div class="input"><span class="pre">$</span><input id="setOutbound" type="number" inputmode="decimal" step="0.01" /></div></div>
+        <div class="field">
+          <label class="lbl" for="setProxy">Default proxy</label>
+          <div class="input">
+            <select id="setProxy">
+              <option value="zenmarket">ZenMarket</option>
+              <option value="buyee">Buyee</option>
+              <option value="fromjapan">FromJapan</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+        </div>
         <div class="actions">
           <button class="btn primary" id="saveSettingsBtn">Save defaults</button>
           <button class="btn ghost" id="resetSettingsBtn">Reset to factory</button>
         </div>
-        <p class="hint">
-          Stored in your browser. Replace with server-side config once you add accounts and a backend.
-        </p>
+        <p class="hint">Stored in your browser. Replace with server-side config once you add accounts and a backend.</p>
       </div>
     </section>
   </main>
 
-  <footer class="footer">
-    <span>Koban v0.1 — single-file static prototype. All data stays in your browser.</span>
-    <span>Not affiliated with Nintendo, Creatures, GAME FREAK, or The Pokémon Company.</span>
-  </footer>
-
-  <!-- ════════════════════════════════════════════════════════════════════════
-       BUILD DOCS — expandable panel at the bottom of the app.
-       The same content is also visible in the source of this file.
-       ════════════════════════════════════════════════════════════════════════ -->
   <section class="docs">
-    <details>
+    <details class="glass">
       <summary>Build docs — product, math, monetization, roadmap, risks</summary>
       <div class="doc-body">
 
@@ -554,9 +741,57 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
     </details>
   </section>
 
+  <footer class="footer">
+    <span>Koban v0.2 — single-file static prototype. Data stays in your browser.</span>
+    <span>Not affiliated with Nintendo, Creatures, GAME FREAK, or The Pokémon Company.</span>
+  </footer>
+
+  <!-- Mini result: appears on phones when the full result card is off-screen -->
+  <div class="mini glass" id="mini" role="button" tabindex="0" aria-label="Jump to full result">
+    <div><div class="eyebrow">Net profit</div><div class="m-val" id="miniProfit">—</div></div>
+    <div class="m-side"><span id="miniRoi">—</span><span id="miniBadge" class="badge">—</span></div>
+  </div>
+
+  <nav class="dock glass" aria-label="Sections">
+    <button class="tab active" data-tab="calculator">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg>
+      <span>Calculate</span>
+    </button>
+    <button class="tab" data-tab="tracker">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      <span>Positions</span>
+    </button>
+    <button class="tab" data-tab="feed">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
+      <span>Deals</span>
+    </button>
+    <button class="tab" data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="glass" id="soldDlg">
+    <h2>Mark as sold</h2>
+    <div class="item-sub" id="soldCard"></div>
+    <div class="field" style="margin-top:16px">
+      <label class="lbl" for="soldPrice">Sold price <small>per unit</small></label>
+      <div class="input"><span class="pre">$</span><input id="soldPrice" type="number" inputmode="decimal" min="0" step="0.01" /></div>
+    </div>
+    <div class="preview" id="soldPreview"></div>
+    <div class="actions">
+      <button class="btn primary grow" id="soldOk">Confirm sale</button>
+      <button class="btn ghost" id="soldCancel">Cancel</button>
+    </div>
+  </dialog>
+
   <script>
     /* Koban — Japan→US arbitrage desk (single-file prototype)
-     * All state lives in localStorage. No network calls.
+     * State lives in localStorage. The only network call is the optional
+     * "Live rate" button (Frankfurter FX API). The landed-cost math lives in
+     * compute() and nowhere else.
      */
 
     const $ = (id) => document.getElementById(id);
@@ -569,15 +804,12 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       ? '¥' + Math.round(n).toLocaleString('en-US')
       : '—';
     const fmtPct = (n) => Number.isFinite(n) ? n.toFixed(1) + '%' : '—';
+    const signed = (n) => (n >= 0 ? '+' : '−') + fmtUSD(Math.abs(n));
 
     /* ---------- Config ---------- */
-    const DEFAULTS = {
-      fx: 150,
-      dutyPct: 15,
-      platformFeePct: 12.5,
-      outboundUSD: 5,
-      proxy: 'zenmarket'
-    };
+    const DEFAULTS = { fx: 150, dutyPct: 15, platformFeePct: 12.5, outboundUSD: 5, proxy: 'zenmarket' };
+    const DEFAULT_DOMESTIC_JPY = 500;
+    const DEFAULT_WEIGHT_G = 300;
 
     const PROXY_PRESETS = {
       zenmarket: { perItem: 300, perOrder: 0 },
@@ -585,30 +817,37 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       fromjapan: { perItem: 0,   perOrder: 300 },
       custom:    { perItem: 0,   perOrder: 0 }
     };
-
+    const PROXY_LABEL = { zenmarket: 'ZenMarket', buyee: 'Buyee', fromjapan: 'FromJapan', custom: 'Custom proxy' };
+    const MARKET_LABEL = { mercari: 'Mercari', surugaya: 'Suruga-ya', yahoo: 'Yahoo Auctions' };
     const PLATFORM_FEES = { ebay: 12.5, tcgplayer: 10.25, direct: 0 };
 
     const STATUS_FLOW = ['SOURCED', 'IN_TRANSIT', 'IN_HAND', 'LISTED'];
-    const STATUS_CLASS = {
-      SOURCED: 'sourced',
-      IN_TRANSIT: 'transit',
-      IN_HAND: 'hand',
-      LISTED: 'listed',
-      SOLD: 'sold'
-    };
+    const STATUS_LABEL = { SOURCED: 'Sourced', IN_TRANSIT: 'In transit', IN_HAND: 'In hand', LISTED: 'Listed', SOLD: 'Sold' };
+    const STATUS_CLASS = { SOURCED: 'sourced', IN_TRANSIT: 'transit', IN_HAND: 'hand', LISTED: 'listed', SOLD: 'sold' };
 
     /* ---------- Storage ---------- */
     function loadSettings() {
-      try {
-        return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('arb_settings') || '{}') };
-      } catch { return { ...DEFAULTS }; }
+      try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('arb_settings') || '{}') }; }
+      catch { return { ...DEFAULTS }; }
     }
-    function persistSettings(s) { localStorage.setItem('arb_settings', JSON.stringify(s)); }
+    function persistSettings(s) { try { localStorage.setItem('arb_settings', JSON.stringify(s)); } catch {} }
     function loadPositions() {
       try { return JSON.parse(localStorage.getItem('arb_positions') || '[]'); }
       catch { return []; }
     }
-    function persistPositions(list) { localStorage.setItem('arb_positions', JSON.stringify(list)); }
+    function persistPositions(list) { try { localStorage.setItem('arb_positions', JSON.stringify(list)); } catch {} }
+    function loadRecent() {
+      try { return JSON.parse(localStorage.getItem('arb_recent') || '[]'); } catch { return []; }
+    }
+    function rememberName(name) {
+      if (!name) return;
+      const list = [name, ...loadRecent().filter((n) => n !== name)].slice(0, 12);
+      try { localStorage.setItem('arb_recent', JSON.stringify(list)); } catch {}
+      renderRecent();
+    }
+    function renderRecent() {
+      $('recentCards').innerHTML = loadRecent().map((n) => `<option value="${escapeHtml(n)}"></option>`).join('');
+    }
 
     /* ---------- Calculator math — single source of truth ---------- */
     function estimateIntlShipping(grams) {
@@ -673,6 +912,39 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       };
     }
 
+    /* US price per unit that yields a target ROI (derived from compute()'s own terms) */
+    function priceForRoi(i, roiPct) {
+      const r = compute(i);
+      const pf = i.platformFeePct / 100;
+      if (pf >= 1) return 0;
+      return ((r.landedCostUSD * (1 + roiPct / 100)) / r.qty + i.outboundUSD) / (1 - pf);
+    }
+
+    /* ---------- Render: results ---------- */
+    function setBadge(el, roi) {
+      el.className = 'badge';
+      if (roi < 0) { el.classList.add('bad'); el.textContent = 'LOSS'; }
+      else if (roi < 15) { el.classList.add('warn'); el.textContent = 'THIN'; }
+      else { el.classList.add('good'); el.textContent = 'GOOD'; }
+    }
+
+    function renderBar(i, r) {
+      const fx = i.fxRate > 0 ? i.fxRate : 150;
+      const segs = [
+        { k: 'Item + proxy',  v: (r.itemJPY + r.proxyJPY) / fx,      c: '#60a5fa' },
+        { k: 'Shipping',      v: (i.domesticJPY + r.intlJPY) / fx,   c: '#c084fc' },
+        { k: 'Import duty',   v: r.dutyUSD,                          c: '#fbbf24' },
+        { k: 'Platform fees', v: r.platformFeeUSD,                   c: '#fb7185' },
+        { k: 'Outbound ship', v: r.outboundUSD,                      c: '#94a3b8' },
+        { k: 'Profit',        v: Math.max(0, r.netProfitUSD),        c: '#34d399' }
+      ].filter((s) => s.v > 0.0001);
+      const total = segs.reduce((s, x) => s + x.v, 0) || 1;
+      $('resBar').innerHTML = segs
+        .map((s) => `<i style="flex:${(s.v / total).toFixed(5)} 1 0;background:${s.c}" title="${s.k}"></i>`).join('');
+      $('resLegend').innerHTML = segs
+        .map((s) => `<span><em style="background:${s.c}"></em>${s.k} <b>${fmtUSD(s.v)}</b></span>`).join('');
+    }
+
     function renderResults(i, r) {
       $('resLanded').textContent = fmtUSD(r.landedCostUSD);
       $('resNetProceeds').textContent = fmtUSD(r.netProceedsUSD);
@@ -680,38 +952,58 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       $('resDuty').textContent = fmtUSD(r.dutyUSD);
       $('resFees').textContent = fmtUSD(r.platformFeeUSD);
       $('resTotalJPY').textContent = fmtJPY(r.totalJPY);
+      $('resPerUnit').textContent = signed(r.netProfitUSD / r.qty);
 
       const profitEl = $('resProfit');
       const roiEl = $('resRoi');
-      profitEl.textContent = (r.netProfitUSD >= 0 ? '+' : '') + fmtUSD(r.netProfitUSD);
+      profitEl.textContent = signed(r.netProfitUSD);
       roiEl.textContent = fmtPct(r.roi);
       profitEl.classList.toggle('pos', r.netProfitUSD >= 0);
       profitEl.classList.toggle('neg', r.netProfitUSD < 0);
       roiEl.classList.toggle('pos', r.roi >= 0);
       roiEl.classList.toggle('neg', r.roi < 0);
 
-      const badge = $('resBadge');
-      badge.className = 'badge';
-      if (r.roi < 0) { badge.classList.add('bad'); badge.textContent = 'LOSS'; }
-      else if (r.roi < 15) { badge.classList.add('warn'); badge.textContent = 'THIN'; }
-      else { badge.classList.add('good'); badge.textContent = 'GOOD'; }
+      setBadge($('resBadge'), r.roi);
+      setBadge($('miniBadge'), r.roi);
+      $('miniProfit').textContent = signed(r.netProfitUSD);
+      $('miniProfit').className = 'm-val ' + (r.netProfitUSD >= 0 ? 'pos' : 'neg');
+      $('miniRoi').textContent = fmtPct(r.roi) + ' ROI';
 
-      const verdict = $('resVerdict');
-      if (r.roi < 0) {
-        verdict.textContent = `This listing loses ${fmtUSD(Math.abs(r.netProfitUSD))} after all fees. You need at least ${fmtUSD(r.breakEvenPerUnit)}/unit on the US side to break even.`;
-      } else {
-        verdict.textContent = `Clears ${fmtUSD(r.netProfitUSD)} total (${fmtPct(r.roi)} ROI). Break-even US price is ${fmtUSD(r.breakEvenPerUnit)}/unit.`;
-      }
+      $('resVerdict').textContent = r.roi < 0
+        ? `This listing loses ${fmtUSD(Math.abs(r.netProfitUSD))} after all fees. You need at least ${fmtUSD(r.breakEvenPerUnit)}/unit on the US side to break even.`
+        : `Clears ${fmtUSD(r.netProfitUSD)} total (${fmtPct(r.roi)} ROI). Break-even US price is ${fmtUSD(r.breakEvenPerUnit)}/unit.`;
+
+      renderBar(i, r);
+
+      $('parcelHint').textContent = i.autoIntl
+        ? `${i.weightG}g → about ${fmtJPY(r.intlJPY)} international shipping (auto estimate).`
+        : `${i.weightG}g · international shipping set manually to ${fmtJPY(r.intlJPY)}.`;
+      $('tuneSummary').textContent =
+        `${PROXY_LABEL[i.proxyService] || 'Proxy'} · FX ${i.fxRate} · Duty ${i.dutyPct}% · Fee ${i.platformFeePct}%`;
+    }
+
+    function syncChips() {
+      document.querySelectorAll('.chip[data-set]').forEach((c) => {
+        const el = $(c.dataset.set);
+        c.classList.toggle('on', !!el && num(el.value) === num(c.dataset.val));
+      });
     }
 
     function recompute() {
       const i = readCalculator();
       const r = compute(i);
       renderResults(i, r);
+      syncChips();
       return { i, r };
     }
 
-    /* ---------- Proxy presets / intl field ---------- */
+    /* ---------- Segmented controls, proxy presets, intl field ---------- */
+    function setSeg(id, val) {
+      $(id).value = val;
+      document.querySelectorAll(`.seg[data-target="${id}"] button`)
+        .forEach((b) => b.classList.toggle('on', b.dataset.v === val));
+    }
+
     function applyProxyPreset() {
       const sel = $('proxyService').value;
       if (sel === 'custom') return;
@@ -725,6 +1017,12 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       const field = $('intlJPY');
       field.readOnly = auto;
       if (auto) field.value = estimateIntlShipping(num($('weightG').value));
+    }
+
+    function onSegChange(id) {
+      if (id === 'proxyService') applyProxyPreset();
+      if (id === 'platform') $('platformFeePct').value = PLATFORM_FEES[$('platform').value] ?? 12.5;
+      recompute();
     }
 
     /* ---------- Settings ---------- */
@@ -743,9 +1041,53 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       $('dutyPct').value = s.dutyPct;
       $('platformFeePct').value = s.platformFeePct;
       $('outboundUSD').value = s.outboundUSD;
-      $('proxyService').value = s.proxy;
+      setSeg('proxyService', s.proxy);
+      setSeg('platform', 'ebay');
       applyProxyPreset();
       updateIntlField();
+    }
+
+    /* ---------- Quick fill ---------- */
+    function fireInput(id) {
+      if (id === 'weightG') updateIntlField();
+      if (id === 'proxyFeeItem' || id === 'proxyFeeOrder') setSeg('proxyService', 'custom');
+      recompute();
+    }
+
+    function parseYen(text) {
+      const t = String(text).replace(/[，]/g, ',');
+      const m = t.match(/[¥￥]\s*([\d,]+(?:\.\d+)?)/) || t.match(/([\d,]+(?:\.\d+)?)\s*円/) || t.match(/\b(\d[\d,]{2,})\b/);
+      return m ? parseFloat(m[1].replace(/,/g, '')) : null;
+    }
+
+    async function pastePrice() {
+      let text = '';
+      try { text = await navigator.clipboard.readText(); } catch { /* denied or unsupported */ }
+      if (!text) text = prompt('Paste the listing price or text:') || '';
+      const yen = parseYen(text);
+      if (yen == null) { showToast('No yen price found in that text'); return; }
+      $('priceJPY').value = yen;
+      recompute();
+      showToast('Price set to ' + fmtJPY(yen));
+    }
+
+    async function fetchLiveFx() {
+      const btn = $('liveFx');
+      btn.textContent = '…';
+      try {
+        const res = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=JPY');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const rate = data && data.rates && data.rates.JPY;
+        if (!rate) throw new Error('no rate');
+        $('fxRate').value = Math.round(rate * 100) / 100;
+        recompute();
+        showToast('FX set to ' + $('fxRate').value + ' JPY/USD');
+      } catch {
+        showToast('Couldn’t fetch the live rate — enter it manually');
+      } finally {
+        btn.textContent = '↻ Live rate';
+      }
     }
 
     /* ---------- Tracker ---------- */
@@ -767,38 +1109,41 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
 
     function renderTracker() {
       const list = loadPositions();
-      const tbody = $('trackerBody');
+      const box = $('trackerList');
 
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty">No positions yet. Use the calculator and hit "Save as Position".</td></tr>`;
+        box.innerHTML = `<div class="empty lite">No positions yet.<br>Run the calculator and tap “Save as position”, or seed some example data below.</div>`;
       } else {
-        tbody.innerHTML = list.map((p) => {
+        box.innerHTML = list.map((p) => {
           const isSold = p.status === 'SOLD';
           const m = isSold ? realizedMetrics(p) : null;
-          const pnl = isSold
-            ? `<span class="${m.profit >= 0 ? 'good-text' : 'bad-text'}">${(m.profit >= 0 ? '+' : '') + fmtUSD(m.profit)}</span>`
-            : '—';
-          const roi = isSold
-            ? `<span class="${m.roi >= 0 ? 'good-text' : 'bad-text'}">${fmtPct(m.roi)}</span>`
-            : '—';
-          const target = isSold ? fmtUSD(p.soldPriceUSD) : fmtUSD(p.salePriceUSD);
-          const canAdvance = !isSold && STATUS_FLOW.indexOf(p.status) < STATUS_FLOW.length - 1;
+          const idx = isSold ? STATUS_FLOW.length : STATUS_FLOW.indexOf(p.status);
+          const next = !isSold && idx < STATUS_FLOW.length - 1 ? STATUS_FLOW[idx + 1] : null;
+          const steps = [...STATUS_FLOW, 'SOLD'].map((_, n) =>
+            `<i class="${n <= idx ? 'done' : ''} ${isSold ? 'sold' : ''}"></i>`).join('');
 
           return `
-            <tr>
-              <td>${escapeHtml(p.cardName)}</td>
-              <td><span class="pill ${STATUS_CLASS[p.status]}">${p.status.replace('_', ' ')}</span></td>
-              <td>${p.qty}</td>
-              <td>${fmtUSD(p.landedCostUSD)}</td>
-              <td>${target}</td>
-              <td>${pnl}</td>
-              <td>${roi}</td>
-              <td>
-                ${canAdvance ? `<button class="row-btn" data-action="advance" data-id="${p.id}">Advance</button>` : ''}
-                ${!isSold ? `<button class="row-btn" data-action="sold" data-id="${p.id}">Mark Sold</button>` : ''}
-                <button class="row-btn danger" data-action="delete" data-id="${p.id}">Delete</button>
-              </td>
-            </tr>`;
+            <div class="item lite">
+              <div class="item-head">
+                <div>
+                  <div class="item-name">${escapeHtml(p.cardName)}</div>
+                  <div class="item-sub">${escapeHtml(MARKET_LABEL[p.sourceMarket] || p.sourceMarket || '')} · ${p.qty} × ${fmtJPY(p.priceJPY)}</div>
+                </div>
+                <span class="pill ${STATUS_CLASS[p.status]}">${STATUS_LABEL[p.status] || p.status}</span>
+              </div>
+              <div class="progress">${steps}</div>
+              <div class="item-nums four">
+                <div><span>Landed</span><b>${fmtUSD(p.landedCostUSD)}</b></div>
+                <div><span>${isSold ? 'Sold at' : 'Target'}</span><b>${fmtUSD(isSold ? p.soldPriceUSD : p.salePriceUSD)}</b></div>
+                <div><span>P&amp;L</span><b class="${isSold ? (m.profit >= 0 ? 'pos' : 'neg') : ''}">${isSold ? signed(m.profit) : '—'}</b></div>
+                <div><span>ROI</span><b class="${isSold ? (m.roi >= 0 ? 'pos' : 'neg') : ''}">${isSold ? fmtPct(m.roi) : '—'}</b></div>
+              </div>
+              <div class="item-actions">
+                ${next ? `<button class="btn small primary" data-action="advance" data-id="${p.id}">Mark ${STATUS_LABEL[next].toLowerCase()} →</button>` : ''}
+                ${!isSold ? `<button class="btn small" data-action="sold" data-id="${p.id}">Mark sold</button>` : ''}
+                <button class="btn small ghost danger" data-action="delete" data-id="${p.id}">Delete</button>
+              </div>
+            </div>`;
         }).join('');
       }
 
@@ -812,15 +1157,19 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       $('sumOpenCount').textContent = String(open.length);
       $('sumInvested').textContent = fmtUSD(invested);
       const realizedEl = $('sumRealized');
-      realizedEl.textContent = (realized >= 0 ? '+' : '') + fmtUSD(realized);
-      realizedEl.classList.toggle('pos', realized >= 0);
+      realizedEl.textContent = signed(realized);
+      realizedEl.classList.toggle('pos', realized >= 0 && sold.length > 0);
       realizedEl.classList.toggle('neg', realized < 0);
       $('sumAvgRoi').textContent = fmtPct(avgRoi);
     }
 
     function savePositionFromCalculator() {
       const { i, r } = recompute();
-      if (!i.cardName) { alert('Add a card name first.'); return; }
+      if (!i.cardName) {
+        showToast('Add a card name first');
+        $('cardName').focus();
+        return;
+      }
 
       const list = loadPositions();
       list.unshift({
@@ -840,8 +1189,9 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         soldAt: null
       });
       persistPositions(list);
+      rememberName(i.cardName);
       renderTracker();
-      alert('Saved to tracker.');
+      showToast('Saved to positions ✓');
     }
 
     function advanceStatus(id) {
@@ -856,19 +1206,38 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       }
     }
 
-    function markSold(id) {
-      const raw = prompt('Sold price per unit (USD)?');
-      if (raw === null) return;
-      const price = parseFloat(raw);
-      if (!Number.isFinite(price) || price < 0) { alert('Invalid price.'); return; }
+    /* Mark sold — glass dialog with live P&L preview */
+    let soldId = null;
+    function openSold(id) {
+      const p = loadPositions().find((x) => x.id === id);
+      if (!p) return;
+      soldId = id;
+      $('soldCard').textContent = p.cardName;
+      $('soldPrice').value = p.salePriceUSD;
+      updateSoldPreview();
+      $('soldDlg').showModal();
+      $('soldPrice').select();
+    }
+    function updateSoldPreview() {
+      const p = loadPositions().find((x) => x.id === soldId);
+      if (!p) return;
+      const m = realizedMetrics({ ...p, soldPriceUSD: num($('soldPrice').value) });
+      $('soldPreview').innerHTML =
+        `Realized <b class="${m.profit >= 0 ? 'pos' : 'neg'}">${signed(m.profit)}</b> · <b class="${m.roi >= 0 ? 'pos' : 'neg'}">${fmtPct(m.roi)}</b> ROI`;
+    }
+    function confirmSold() {
+      const price = parseFloat($('soldPrice').value);
+      if (!Number.isFinite(price) || price < 0) { showToast('Enter a valid price'); return; }
       const list = loadPositions();
-      const p = list.find((x) => x.id === id);
+      const p = list.find((x) => x.id === soldId);
       if (!p) return;
       p.status = 'SOLD';
       p.soldPriceUSD = price;
       p.soldAt = new Date().toISOString();
       persistPositions(list);
+      $('soldDlg').close();
       renderTracker();
+      showToast('Marked sold');
     }
 
     function deletePosition(id) {
@@ -877,46 +1246,94 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       renderTracker();
     }
 
+    /* ---------- Deal feed (sample data run through compute()) ---------- */
+    const FEED = [
+      { name: 'Charizard VMAX 020/189',     market: 'mercari',  priceJPY: 3000,  qty: 1, saleUSD: 75,  weightG: 300 },
+      { name: 'VSTAR Universe Booster Box', market: 'surugaya', priceJPY: 12000, qty: 1, saleUSD: 210, weightG: 900, outboundUSD: 12 },
+      { name: 'Pikachu 25th Promo',         market: 'yahoo',    priceJPY: 800,   qty: 3, saleUSD: 25,  weightG: 300 }
+    ];
+
+    function inputsFromDeal(d) {
+      const s = loadSettings();
+      const p = PROXY_PRESETS[s.proxy] || PROXY_PRESETS.custom;
+      return {
+        cardName: d.name, sourceMarket: d.market, priceJPY: d.priceJPY, qty: d.qty,
+        proxyService: s.proxy, proxyFeeItem: p.perItem, proxyFeeOrder: p.perOrder,
+        domesticJPY: DEFAULT_DOMESTIC_JPY, weightG: d.weightG, autoIntl: true, intlJPY: 0,
+        saleUSD: d.saleUSD, platform: 'ebay', platformFeePct: s.platformFeePct,
+        outboundUSD: d.outboundUSD != null ? d.outboundUSD : s.outboundUSD,
+        fxRate: s.fx, dutyPct: s.dutyPct
+      };
+    }
+
+    function renderFeed() {
+      $('feedList').innerHTML = FEED.map((d, n) => {
+        const i = inputsFromDeal(d);
+        const r = compute(i);
+        const cls = r.roi < 0 ? 'neg' : r.roi < 15 ? '' : 'pos';
+        return `
+          <div class="item lite">
+            <div class="item-head">
+              <div>
+                <div class="item-name">${escapeHtml(d.name)}${d.qty > 1 ? ' (×' + d.qty + ')' : ''}</div>
+                <div class="item-sub">${MARKET_LABEL[d.market]} · ${fmtJPY(d.priceJPY)}${d.qty > 1 ? ' ea' : ''}</div>
+              </div>
+              <span class="badge ${r.roi < 0 ? 'bad' : r.roi < 15 ? 'warn' : 'good'}">${fmtPct(r.roi)} ROI</span>
+            </div>
+            <div class="item-nums four">
+              <div><span>Landed</span><b>${fmtUSD(r.landedCostUSD)}</b></div>
+              <div><span>US target</span><b>${fmtUSD(d.saleUSD)}${d.qty > 1 ? ' ea' : ''}</b></div>
+              <div><span>Net profit</span><b class="${cls}">${signed(r.netProfitUSD)}</b></div>
+              <div><span>Action</span><b><button class="btn small primary" data-load="${n}">Load</button></b></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function loadDeal(n) {
+      const d = FEED[n];
+      if (!d) return;
+      applySettingsToCalculator();
+      $('cardName').value = d.name;
+      setSeg('sourceMarket', d.market);
+      $('priceJPY').value = d.priceJPY;
+      $('qty').value = d.qty;
+      $('saleUSD').value = d.saleUSD;
+      $('weightG').value = d.weightG;
+      $('domesticJPY').value = DEFAULT_DOMESTIC_JPY;
+      $('autoIntl').checked = true;
+      if (d.outboundUSD != null) $('outboundUSD').value = d.outboundUSD;
+      updateIntlField();
+      recompute();
+      showTab('calculator');
+      showToast('Deal loaded');
+    }
+
     function seedExample() {
       const now = Date.now();
-      const examples = [
-        {
-          id: 'seed_' + now + '_1',
-          cardName: 'Charizard VMAX 020/189',
-          sourceMarket: 'mercari',
-          qty: 1, priceJPY: 3000, fxRate: 150,
-          landedCostUSD: 47.50, salePriceUSD: 75,
-          platformFeePct: 12.5, outboundUSD: 5,
-          status: 'SOLD',
-          createdAt: new Date(now - 86400000 * 10).toISOString(),
-          soldPriceUSD: 75,
-          soldAt: new Date(now - 86400000 * 2).toISOString()
-        },
-        {
-          id: 'seed_' + now + '_2',
-          cardName: 'VSTAR Universe Booster Box',
-          sourceMarket: 'surugaya',
-          qty: 1, priceJPY: 12000, fxRate: 150,
-          landedCostUSD: 133.83, salePriceUSD: 210,
-          platformFeePct: 12.5, outboundUSD: 12,
-          status: 'IN_TRANSIT',
-          createdAt: new Date(now - 86400000 * 4).toISOString(),
-          soldPriceUSD: null, soldAt: null
-        },
-        {
-          id: 'seed_' + now + '_3',
-          cardName: 'Pikachu 25th Promo (×3)',
-          sourceMarket: 'yahoo',
-          qty: 3, priceJPY: 800, fxRate: 150,
-          landedCostUSD: 45.57, salePriceUSD: 25,
-          platformFeePct: 12.5, outboundUSD: 5,
-          status: 'SOURCED',
-          createdAt: new Date(now - 86400000 * 1).toISOString(),
-          soldPriceUSD: null, soldAt: null
-        }
-      ];
-      persistPositions([...examples, ...loadPositions()]);
+      const mk = (d, k, status, daysAgo, soldPrice) => {
+        const i = inputsFromDeal(d);
+        const r = compute(i);
+        return {
+          id: 'seed_' + now + '_' + k,
+          cardName: d.name + (d.qty > 1 ? ` (×${d.qty})` : ''),
+          sourceMarket: d.market, qty: r.qty, priceJPY: d.priceJPY, fxRate: i.fxRate,
+          landedCostUSD: r.landedCostUSD, salePriceUSD: d.saleUSD,
+          platformFeePct: i.platformFeePct, outboundUSD: i.outboundUSD,
+          status,
+          createdAt: new Date(now - 86400000 * daysAgo).toISOString(),
+          soldPriceUSD: soldPrice != null ? soldPrice : null,
+          soldAt: soldPrice != null ? new Date(now - 86400000 * 2).toISOString() : null
+        };
+      };
+      persistPositions([
+        mk(FEED[0], 1, 'SOLD', 10, 75),
+        mk(FEED[1], 2, 'IN_TRANSIT', 4),
+        mk(FEED[2], 3, 'SOURCED', 1),
+        ...loadPositions()
+      ]);
       renderTracker();
+      showToast('Example data added');
     }
 
     function exportPositions() {
@@ -951,57 +1368,103 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         `Break-even US price: ${fmtUSD(r.breakEvenPerUnit)}/unit`
       ];
       navigator.clipboard.writeText(lines.join('\n'))
-        .then(() => alert('Summary copied to clipboard.'))
-        .catch(() => alert('Clipboard unavailable — check console.'));
+        .then(() => showToast('Summary copied'))
+        .catch(() => showToast('Clipboard unavailable'));
     }
 
-    /* ---------- Tabs ---------- */
-    function initTabs() {
-      document.querySelectorAll('.tab').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
-          document.querySelectorAll('.panel').forEach((p) => p.classList.add('hidden'));
-          $('tab-' + btn.dataset.tab).classList.remove('hidden');
-          if (btn.dataset.tab === 'tracker') renderTracker();
-        });
-      });
+    /* ---------- Toast + tabs ---------- */
+    let toastTimer;
+    function showToast(msg) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function showTab(name) {
+      document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.add('hidden'));
+      $('tab-' + name).classList.remove('hidden');
+      document.body.dataset.tab = name;
+      if (name === 'tracker') renderTracker();
+      if (name === 'feed') renderFeed();
+      window.scrollTo({ top: 0 });
     }
 
     /* ---------- Wire-up ---------- */
     function initCalculatorListeners() {
-      $('tab-calculator').addEventListener('input', (e) => {
-        if (e.target.id === 'weightG') updateIntlField();
-        recompute();
+      const calc = $('tab-calculator');
+
+      calc.addEventListener('input', (e) => {
+        if (e.target.id && e.target.tagName === 'INPUT') fireInput(e.target.id);
       });
-      $('tab-calculator').addEventListener('change', (e) => {
-        if (e.target.id === 'proxyService') applyProxyPreset();
-        if (e.target.id === 'autoIntl') updateIntlField();
-        if (e.target.id === 'platform') {
-          $('platformFeePct').value = PLATFORM_FEES[e.target.value] ?? 12.5;
+      calc.addEventListener('change', (e) => {
+        if (e.target.id === 'autoIntl') { updateIntlField(); recompute(); }
+      });
+
+      calc.addEventListener('click', (e) => {
+        const seg = e.target.closest('.seg button[data-v]');
+        if (seg) {
+          const id = seg.parentElement.dataset.target;
+          setSeg(id, seg.dataset.v);
+          onSegChange(id);
+          return;
         }
-        recompute();
+        const stp = e.target.closest('.stp');
+        if (stp) {
+          const el = $(stp.dataset.target);
+          const next = Math.max(num(stp.dataset.min), num(el.value) + num(stp.dataset.step));
+          el.value = Math.round(next * 100) / 100;
+          fireInput(el.id);
+          return;
+        }
+        const chip = e.target.closest('.chip');
+        if (!chip) return;
+        if (chip.dataset.set) {
+          $(chip.dataset.set).value = chip.dataset.val;
+          fireInput(chip.dataset.set);
+        } else if (chip.dataset.roi !== undefined) {
+          const i = readCalculator();
+          const price = Math.ceil(priceForRoi(i, num(chip.dataset.roi)) * 100) / 100;
+          $('saleUSD').value = price;
+          recompute();
+          showToast(`US price set to ${fmtUSD(price)}`);
+        } else if (chip.dataset.paste) {
+          pastePrice();
+        } else if (chip.id === 'liveFx') {
+          fetchLiveFx();
+        }
       });
 
       $('saveBtn').addEventListener('click', savePositionFromCalculator);
       $('copyBtn').addEventListener('click', copySummary);
       $('resetBtn').addEventListener('click', () => {
         $('cardName').value = '';
+        setSeg('sourceMarket', 'mercari');
         $('priceJPY').value = 3000;
         $('qty').value = 1;
         $('saleUSD').value = 75;
+        $('weightG').value = DEFAULT_WEIGHT_G;
+        $('domesticJPY').value = DEFAULT_DOMESTIC_JPY;
+        $('autoIntl').checked = true;
         applySettingsToCalculator();
         recompute();
+        showToast('Calculator reset');
       });
+
+      const jump = () => $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('mini').addEventListener('click', jump);
+      $('mini').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jump(); } });
     }
 
     function initTrackerListeners() {
-      $('trackerBody').addEventListener('click', (e) => {
+      $('trackerList').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-action]');
         if (!btn) return;
         const { action, id } = btn.dataset;
         if (action === 'advance') advanceStatus(id);
-        else if (action === 'sold') markSold(id);
+        else if (action === 'sold') openSold(id);
         else if (action === 'delete') deletePosition(id);
       });
       $('seedBtn').addEventListener('click', seedExample);
@@ -1010,6 +1473,15 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         if (!confirm('Delete ALL positions? This cannot be undone.')) return;
         persistPositions([]);
         renderTracker();
+      });
+
+      $('soldPrice').addEventListener('input', updateSoldPreview);
+      $('soldOk').addEventListener('click', confirmSold);
+      $('soldCancel').addEventListener('click', () => $('soldDlg').close());
+      $('soldDlg').addEventListener('click', (e) => { if (e.target === $('soldDlg')) $('soldDlg').close(); });
+      $('feedList').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-load]');
+        if (btn) loadDeal(parseInt(btn.dataset.load, 10));
       });
     }
 
@@ -1024,27 +1496,37 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         });
         applySettingsToCalculator();
         recompute();
-        alert('Defaults saved.');
+        renderFeed();
+        showToast('Defaults saved');
       });
       $('resetSettingsBtn').addEventListener('click', () => {
-        localStorage.removeItem('arb_settings');
+        try { localStorage.removeItem('arb_settings'); } catch {}
         initSettings();
         applySettingsToCalculator();
         recompute();
+        renderFeed();
+        showToast('Reset to factory defaults');
       });
     }
 
     /* ---------- Boot ---------- */
     document.addEventListener('DOMContentLoaded', () => {
       initSettings();
-      initTabs();
+      document.querySelectorAll('.tab').forEach((btn) => btn.addEventListener('click', () => showTab(btn.dataset.tab)));
       applySettingsToCalculator();
       initCalculatorListeners();
       initTrackerListeners();
       initSettingsListeners();
+      renderRecent();
       updateIntlField();
       recompute();
       renderTracker();
+      renderFeed();
+
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(([e]) => document.body.classList.toggle('results-visible', e.isIntersecting), { threshold: 0.2 })
+          .observe($('results'));
+      }
     });
   </script>
 </body>
