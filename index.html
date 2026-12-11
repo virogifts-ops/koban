@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<!--
+═══════════════════════════════════════════════════════════════════════════════
+  KOBAN — Japan→US landed-cost arbitrage desk for Pokémon card resellers
+  Single-file build. Save as koban.html and open in any modern browser.
+  The full build docs are also rendered at the bottom of the page — scroll down
+  or expand the "Build docs" panel. Everything is inline: HTML, CSS, JS, logo.
+═══════════════════════════════════════════════════════════════════════════════
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Koban — Pokémon card Japan→US arbitrage calculator</title>
+  <meta name="description" content="Landed-cost calculator and position tracker for Pokémon card resellers importing from Japan. True net profit after proxy fees, shipping, 15% US duty, FX and marketplace fees." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20120%2076'%3E%3Cdefs%3E%3ClinearGradient%20id='g'%20x1='0'%20y1='0'%20x2='0'%20y2='1'%3E%3Cstop%20offset='0'%20stop-color='%23FFE680'/%3E%3Cstop%20offset='.55'%20stop-color='%23F5C518'/%3E%3Cstop%20offset='1'%20stop-color='%23C99A0E'/%3E%3C/linearGradient%3E%3CclipPath%20id='c'%3E%3Cellipse%20cx='60'%20cy='38'%20rx='58'%20ry='36'/%3E%3C/clipPath%3E%3C/defs%3E%3Cellipse%20cx='60'%20cy='38'%20rx='58'%20ry='36'%20fill='url(%23g)'/%3E%3Cellipse%20cx='60'%20cy='38'%20rx='50'%20ry='30'%20fill='none'%20stroke='%23C99A0E'%20stroke-opacity='.55'%20stroke-width='2'/%3E%3Cg%20clip-path='url(%23c)'%3E%3Cpath%20d='M-6%2031L84%2031L84%2024L108%2038L84%2052L84%2045L-6%2045Z'%20fill='%230D0F14'/%3E%3C/g%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --panel: #151922;
+      --panel-2: #1b2029;
+      --border: #262c38;
+      --text: #e6e9ef;
+      --muted: #8b93a7;
+      --accent: #f5c518;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    h1, h2 { margin: 0; font-weight: 600; }
+    h1 { font-size: 18px; }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 14px; }
+    code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 14px 22px; border-bottom: 1px solid var(--border);
+      background: var(--panel); position: sticky; top: 0; z-index: 10; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { display: block; width: 38px; height: 38px; }
+    .brand .sub { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+
+    .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+    .tab {
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;
+    }
+    .tab:hover { color: var(--text); background: var(--panel-2); }
+    .tab.active { color: #111; background: var(--accent); }
+
+    main { max-width: 1180px; margin: 0 auto; padding: 22px; }
+    .panel.hidden { display: none; }
+
+    .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 860px) { .calc-grid { grid-template-columns: 1fr; } }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .card.narrow { max-width: 460px; }
+
+    label { display: block; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+    input, select {
+      display: block; width: 100%; margin-top: 5px; padding: 9px 11px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); font-size: 14px; font-family: inherit;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    input[readonly] { opacity: 0.65; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13px; margin-bottom: 12px; }
+    .check input { width: auto; margin: 0; }
+    .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+
+    .results {
+      margin-top: 18px; background: linear-gradient(180deg, var(--panel) 0%, #12161d 100%);
+      border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .result-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .result-head h2 { margin: 0; }
+    .badge {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; padding: 5px 10px;
+      border-radius: 20px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+    }
+    .badge.good { background: rgba(34,197,94,0.12); color: var(--green); border-color: rgba(34,197,94,0.35); }
+    .badge.warn { background: rgba(245,158,11,0.12); color: var(--amber); border-color: rgba(245,158,11,0.35); }
+    .badge.bad  { background: rgba(239,68,68,0.12); color: var(--red); border-color: rgba(239,68,68,0.35); }
+
+    .result-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 860px) { .result-grid { grid-template-columns: repeat(2, 1fr); } }
+    .metric {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .metric .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .metric .value { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .metric.big .value { font-size: 26px; color: var(--accent); }
+    .metric .value.pos { color: var(--green); }
+    .metric .value.neg { color: var(--red); }
+    .verdict { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+
+    .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+    .btn {
+      padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+    }
+    .btn:hover { border-color: var(--muted); }
+    .btn.primary { background: var(--accent); color: #111; border-color: var(--accent); }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.ghost { background: transparent; color: var(--muted); }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+    @media (max-width: 860px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .table-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 14px; text-align: left; white-space: nowrap; }
+    thead th {
+      color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border); background: var(--panel-2);
+    }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,0.02); }
+    td.empty { text-align: center; color: var(--muted); padding: 26px; }
+    .good-text { color: var(--green); font-weight: 600; }
+    .bad-text { color: var(--red); font-weight: 600; }
+
+    .pill { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.05em; padding: 3px 8px; border-radius: 20px; }
+    .pill.sourced { background: rgba(139,147,167,0.15); color: var(--muted); }
+    .pill.transit { background: rgba(59,130,246,0.15); color: var(--blue); }
+    .pill.hand    { background: rgba(245,158,11,0.15); color: var(--amber); }
+    .pill.listed  { background: rgba(168,85,247,0.15); color: var(--purple); }
+    .pill.sold    { background: rgba(34,197,94,0.15); color: var(--green); }
+
+    .row-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--muted);
+      padding: 4px 9px; border-radius: 6px; font-size: 11px; cursor: pointer;
+      margin-right: 4px; font-family: inherit;
+    }
+    .row-btn:hover { color: var(--text); border-color: var(--muted); }
+    .row-btn.danger:hover { color: var(--red); border-color: var(--red); }
+
+    .footer {
+      max-width: 1180px; margin: 0 auto; padding: 18px 22px 40px;
+      display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      font-size: 11px; color: var(--muted);
+    }
+
+    /* Build docs panel */
+    .docs {
+      max-width: 1180px; margin: 0 auto 40px; padding: 0 22px;
+    }
+    .docs details {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 0 18px;
+    }
+    .docs summary {
+      cursor: pointer; padding: 14px 0; font-weight: 600; color: var(--accent);
+      list-style: none; user-select: none;
+    }
+    .docs summary::-webkit-details-marker { display: none; }
+    .docs summary::before { content: "▸ "; display: inline-block; transition: transform 0.15s; }
+    .docs details[open] summary::before { transform: rotate(90deg); }
+    .docs .doc-body { padding: 4px 0 18px; color: var(--text); font-size: 13px; line-height: 1.65; }
+    .docs h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 22px 0 8px; }
+    .docs h4 { font-size: 13px; margin: 16px 0 6px; }
+    .docs p { margin: 0 0 10px; }
+    .docs ul { margin: 0 0 10px; padding-left: 20px; }
+    .docs li { margin-bottom: 4px; }
+    .docs .formula {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; line-height: 1.55; white-space: pre; overflow-x: auto;
+      margin: 8px 0 12px;
+    }
+    .docs table { font-size: 12px; margin: 8px 0 12px; }
+    .docs table th, .docs table td { padding: 7px 10px; white-space: normal; }
+    .docs table thead th { background: transparent; }
+    .docs .tag {
+      display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px;
+      border-radius: 10px; background: var(--panel-2); color: var(--muted); margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 120 76" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Koban">
+        <defs>
+          <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#FFE680"/>
+            <stop offset="0.55" stop-color="#F5C518"/>
+            <stop offset="1" stop-color="#C99A0E"/>
+          </linearGradient>
+          <clipPath id="coinClip">
+            <ellipse cx="60" cy="38" rx="58" ry="36"/>
+          </clipPath>
+        </defs>
+        <ellipse cx="60" cy="38" rx="58" ry="36" fill="url(#gold)"/>
+        <ellipse cx="60" cy="38" rx="50" ry="30" fill="none" stroke="#C99A0E" stroke-opacity="0.55" stroke-width="2"/>
+        <g clip-path="url(#coinClip)">
+          <path d="M -6 31 L 84 31 L 84 24 L 108 38 L 84 52 L 84 45 L -6 45 Z" fill="#0D0F14"/>
+        </g>
+      </svg>
+      <div>
+        <h1>Koban <span class="sub">Japan→US arbitrage desk</span></h1>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="calculator">Calculator</button>
+      <button class="tab" data-tab="tracker">Tracker</button>
+      <button class="tab" data-tab="feed">Deal Feed</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ CALCULATOR ============ -->
+    <section class="panel" id="tab-calculator">
+      <div class="calc-grid">
+        <div class="card">
+          <h2>1 · Source (Japan)</h2>
+          <label>Card name
+            <input id="cardName" placeholder="e.g. Charizard VMAX 020/189" />
+          </label>
+          <label>Marketplace
+            <select id="sourceMarket">
+              <option value="mercari">Mercari Japan</option>
+              <option value="surugaya">Suruga-ya</option>
+              <option value="yahoo">Yahoo Auctions</option>
+            </select>
+          </label>
+          <div class="row">
+            <label>Item price (JPY)
+              <input id="priceJPY" type="number" min="0" step="1" value="3000" />
+            </label>
+            <label>Quantity
+              <input id="qty" type="number" min="1" step="1" value="1" />
+            </label>
+          </div>
+          <label>Proxy service
+            <select id="proxyService">
+              <option value="zenmarket">ZenMarket (¥300/item)</option>
+              <option value="buyee">Buyee (¥500/order)</option>
+              <option value="fromjapan">FromJapan (¥300/order)</option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
+          <div class="row">
+            <label>Proxy fee / item (JPY)
+              <input id="proxyFeeItem" type="number" min="0" value="300" />
+            </label>
+            <label>Proxy fee / order (JPY)
+              <input id="proxyFeeOrder" type="number" min="0" value="0" />
+            </label>
+          </div>
+          <div class="row">
+            <label>Domestic JP shipping (JPY)
+              <input id="domesticJPY" type="number" min="0" value="500" />
+            </label>
+            <label>Package weight (g)
+              <input id="weightG" type="number" min="0" value="300" />
+            </label>
+          </div>
+          <label class="check">
+            <input id="autoIntl" type="checkbox" checked />
+            Auto-estimate international shipping
+          </label>
+          <label>International shipping (JPY)
+            <input id="intlJPY" type="number" min="0" value="2500" readonly />
+          </label>
+        </div>
+
+        <div class="card">
+          <h2>2 · Exit (US)</h2>
+          <label>Expected US sale price / unit (USD)
+            <input id="saleUSD" type="number" min="0" step="0.01" value="75" />
+          </label>
+          <label>Platform
+            <select id="platform">
+              <option value="ebay">eBay</option>
+              <option value="tcgplayer">TCGplayer</option>
+              <option value="direct">Direct / other</option>
+            </select>
+          </label>
+          <div class="row">
+            <label>Platform fee (%)
+              <input id="platformFeePct" type="number" min="0" step="0.1" value="12.5" />
+            </label>
+            <label>Outbound shipping / unit (USD)
+              <input id="outboundUSD" type="number" min="0" step="0.01" value="5" />
+            </label>
+          </div>
+          <div class="row">
+            <label>FX (JPY per USD)
+              <input id="fxRate" type="number" min="1" step="0.1" value="150" />
+            </label>
+            <label>Duty rate (%)
+              <input id="dutyPct" type="number" min="0" step="0.1" value="15" />
+            </label>
+          </div>
+          <p class="hint">
+            Duty default 15% (HTS 9504.40.0000, Japan origin, effective Apr 2025).
+            FX and duty are editable — treat them as inputs, not constants.
+          </p>
+        </div>
+      </div>
+
+      <div class="results">
+        <div class="result-head">
+          <h2>Result</h2>
+          <span id="resBadge" class="badge">—</span>
+        </div>
+        <div class="result-grid">
+          <div class="metric big">
+            <span class="label">Net profit</span>
+            <span class="value" id="resProfit">—</span>
+          </div>
+          <div class="metric"><span class="label">ROI</span><span class="value" id="resRoi">—</span></div>
+          <div class="metric"><span class="label">Landed cost</span><span class="value" id="resLanded">—</span></div>
+          <div class="metric"><span class="label">Net proceeds</span><span class="value" id="resNetProceeds">—</span></div>
+          <div class="metric"><span class="label">Break-even US price</span><span class="value" id="resBreakEven">—</span></div>
+          <div class="metric"><span class="label">Duty paid</span><span class="value" id="resDuty">—</span></div>
+          <div class="metric"><span class="label">Platform fees</span><span class="value" id="resFees">—</span></div>
+          <div class="metric"><span class="label">Total JPY outlay</span><span class="value" id="resTotalJPY">—</span></div>
+        </div>
+        <p class="verdict" id="resVerdict"></p>
+        <div class="actions">
+          <button class="btn primary" id="saveBtn">Save as Position</button>
+          <button class="btn" id="copyBtn">Copy summary</button>
+          <button class="btn ghost" id="resetBtn">Reset</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TRACKER ============ -->
+    <section class="panel hidden" id="tab-tracker">
+      <div class="summary-grid">
+        <div class="metric"><span class="label">Open positions</span><span class="value" id="sumOpenCount">0</span></div>
+        <div class="metric"><span class="label">Capital deployed</span><span class="value" id="sumInvested">$0.00</span></div>
+        <div class="metric"><span class="label">Realized P&L</span><span class="value" id="sumRealized">$0.00</span></div>
+        <div class="metric"><span class="label">Avg realized ROI</span><span class="value" id="sumAvgRoi">0%</span></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Card</th><th>Status</th><th>Qty</th><th>Landed</th>
+              <th>Target</th><th>P&L</th><th>ROI</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="trackerBody"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button class="btn" id="seedBtn">Seed example data</button>
+        <button class="btn" id="exportBtn">Export JSON</button>
+        <button class="btn ghost" id="clearBtn">Clear all</button>
+      </div>
+    </section>
+
+    <!-- ============ FEED (STUB) ============ -->
+    <section class="panel hidden" id="tab-feed">
+      <p class="hint">
+        Sample feed. In production this table is generated by the screening job
+        (Apify scrape → spread engine). Default thresholds: ROI ≥ 20% and net
+        profit ≥ $15. Wire this to an API endpoint when the backend lands.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Card</th><th>Source</th><th>JP price</th><th>Landed</th><th>US target</th><th>Net profit</th><th>ROI</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Charizard VMAX 020/189</td><td>Mercari</td><td>¥3,000</td><td>$47.50</td><td>$75.00</td><td class="good-text">+$13.13</td><td class="good-text">27.6%</td></tr>
+            <tr><td>VSTAR Universe Booster Box</td><td>Suruga-ya</td><td>¥12,000</td><td>$133.83</td><td>$210.00</td><td class="good-text">+$37.92</td><td class="good-text">28.3%</td></tr>
+            <tr><td>Pikachu 25th Promo (×3)</td><td>Yahoo</td><td>¥800 ea</td><td>$45.57</td><td>$25.00 ea</td><td class="good-text">+$5.06</td><td class="good-text">11.1%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section class="panel hidden" id="tab-settings">
+      <div class="card narrow">
+        <h2>Default assumptions</h2>
+        <label>FX (JPY per USD) <input id="setFx" type="number" step="0.1" /></label>
+        <label>Duty rate (%) <input id="setDuty" type="number" step="0.1" /></label>
+        <label>Platform fee (%) <input id="setPlatformFee" type="number" step="0.1" /></label>
+        <label>Outbound shipping / unit (USD) <input id="setOutbound" type="number" step="0.01" /></label>
+        <label>Default proxy
+          <select id="setProxy">
+            <option value="zenmarket">ZenMarket</option>
+            <option value="buyee">Buyee</option>
+            <option value="fromjapan">FromJapan</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <div class="actions">
+          <button class="btn primary" id="saveSettingsBtn">Save defaults</button>
+          <button class="btn ghost" id="resetSettingsBtn">Reset to factory</button>
+        </div>
+        <p class="hint">
+          Stored in your browser. Replace with server-side config once you add accounts and a backend.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Koban v0.1 — single-file static prototype. All data stays in your browser.</span>
+    <span>Not affiliated with Nintendo, Creatures, GAME FREAK, or The Pokémon Company.</span>
+  </footer>
+
+  <!-- ════════════════════════════════════════════════════════════════════════
+       BUILD DOCS — expandable panel at the bottom of the app.
+       The same content is also visible in the source of this file.
+       ════════════════════════════════════════════════════════════════════════ -->
+  <section class="docs">
+    <details>
+      <summary>Build docs — product, math, monetization, roadmap, risks</summary>
+      <div class="doc-body">
+
+        <h3>1 · Product</h3>
+        <p><strong>Koban</strong> is a landed-cost arbitrage desk for Pokémon card resellers importing from Japan (Mercari Japan, Suruga-ya, Yahoo Auctions) and selling in the US (eBay, TCGplayer).</p>
+        <p><strong>The insight:</strong> the spread is not the product — the <em>net-profit decision</em> is. Existing tools tell you a card is cheaper in Japan. Koban tells you whether that discount survives the proxy fee, the international shipping box, the 15% US import duty, the FX rate, and the marketplace fee — then remembers whether you actually made money.</p>
+        <p><strong>Wedge:</strong> Japan→US singles and sealed product. Data is siloed across three Japanese marketplaces and two US marketplaces; no tool stitches them into a single net-profit number plus a position tracker. Resellers already pay $39–$50/mo for worse tools, so willingness to pay is proven.</p>
+
+        <h3>2 · The math (compute() is the single source of truth)</h3>
+        <p>Inputs: item price <strong>P</strong> (JPY), quantity <strong>Q</strong>, proxy fee per item <strong>FI</strong> (JPY), proxy fee per order <strong>FO</strong> (JPY), domestic JP shipping <strong>D</strong> (JPY), international shipping <strong>I</strong> (JPY), FX rate <strong>FX</strong> (JPY per USD), duty rate <strong>DR</strong> (%), platform fee <strong>PF</strong> (%), outbound shipping per unit <strong>OB</strong> (USD), US sale price <strong>S</strong> (USD per unit).</p>
+        <div class="formula">intlJPY     = autoIntl ? estimateIntlShipping(weightG) : manualIntlJPY
+itemJPY     = P × Q
+proxyJPY    = FI × Q + FO
+totalJPY    = itemJPY + proxyJPY + D + intlJPY
+totalUSD    = totalJPY / FX
+
+customsUSD  = (itemJPY + intlJPY) / FX     ← CIF: goods + freight
+dutyUSD     = customsUSD × (DR / 100)
+landedCost  = totalUSD + dutyUSD
+
+grossUSD    = S × Q
+platformFee = grossUSD × (PF / 100)
+outboundUSD = OB × Q
+netProceeds = grossUSD − platformFee − outboundUSD
+netProfit   = netProceeds − landedCost
+roi         = netProfit / landedCost × 100
+
+breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
+        <p><strong>International shipping estimator</strong> (auto mode): ≤500g → ¥2,500 · ≤1000g → ¥3,500 · ≤1500g → ¥4,500 · ≤2000g → ¥5,500 · +500g → +¥800.</p>
+        <p><strong>Defaults:</strong> FX 150 JPY/USD · Duty <strong>15%</strong> (HTS 9504.40.0000, Japan origin, effective 2025-04-05) · eBay FVF 12.5% · TCGplayer 10.25% · Direct 0% · Outbound $5/unit · Proxy ZenMarket.</p>
+        <p>FX and duty are <strong>user-editable inputs, never hard-coded truths</strong>. Duty is a policy variable that has changed before and will change again.</p>
+        <p><strong>Result badge:</strong> LOSS if ROI &lt; 0 · THIN if 0 ≤ ROI &lt; 15 · GOOD if ROI ≥ 15.</p>
+
+        <h4>Worked example (defaults)</h4>
+        <p>¥3,000 item × 1, 300g parcel, ZenMarket, domestic ¥500, eBay 12.5%, outbound $5, FX 150, duty 15%, US sale $75:</p>
+        <table>
+          <tbody>
+            <tr><td>Total JPY outlay</td><td>¥6,300</td></tr>
+            <tr><td>Landed cost (USD)</td><td>$47.50</td></tr>
+            <tr><td>Duty paid</td><td>$5.50</td></tr>
+            <tr><td>Platform fees</td><td>$9.38</td></tr>
+            <tr><td>Net proceeds</td><td>$60.63</td></tr>
+            <tr><td>Net profit</td><td>+$13.13</td></tr>
+            <tr><td>ROI</td><td>27.6%</td></tr>
+            <tr><td>Break-even US price</td><td>$60.00/unit</td></tr>
+            <tr><td>Badge</td><td>GOOD</td></tr>
+          </tbody>
+        </table>
+
+        <h3>3 · Monetization</h3>
+        <table>
+          <thead><tr><th>Tier</th><th>Price</th><th>Includes</th></tr></thead>
+          <tbody>
+            <tr><td>Free</td><td>$0</td><td>3 calculator runs/day, 5-card daily deal feed, 1 position</td></tr>
+            <tr><td>Flipper</td><td>$19/mo</td><td>Unlimited calculator, 50 positions, custom thresholds, Suruga-ya edition flags, CSV export</td></tr>
+            <tr><td>Operator</td><td>$49/mo</td><td>Unlimited positions, bulk screening, API, second corridor (AU/NZ/UK), priority refresh</td></tr>
+            <tr><td>Shop</td><td>$149/mo</td><td>Multi-user, white-label reports, custom fee structures, dedicated support</td></tr>
+          </tbody>
+        </table>
+        <p><strong>Secondary revenue:</strong> proxy-service affiliate links (ZenMarket/Buyee, 1–3% or flat referral), eBay Partner Network, TCGplayer affiliate, and later anonymized arbitrage-spread data licensing.</p>
+        <p><strong>MRR math:</strong> 100 serious resellers × $49 = $4.9K MRR. 300 mixed accounts × avg $35 = $10.5K MRR.</p>
+
+        <h3>4 · Data integration roadmap</h3>
+        <h4>Japan supply side</h4>
+        <ul>
+          <li><strong>Mercari Japan</strong> — managed Apify actor, sold comps only, structured JSON (~$4/1,000 results).</li>
+          <li><strong>Suruga-ya</strong> — Apify actor. Surface <strong>edition flags</strong> (obi, factory sealed, first-press, Pokémon Center exclusive). These drive 5–10× price gaps on the same card.</li>
+          <li><strong>Yahoo Auctions</strong> — auction comps for price discovery on vintage/obscure cards.</li>
+        </ul>
+        <h4>US demand side</h4>
+        <ul>
+          <li><strong>TCGplayer API</strong> — market/low price for exact printing and condition.</li>
+          <li><strong>eBay sold listings</strong> — real clearing prices, especially vintage and graded.</li>
+          <li><strong>Price momentum</strong> — 7-day vs 30-day movement to avoid buying into spikes.</li>
+        </ul>
+        <h4>Cost stack (live)</h4>
+        <ul>
+          <li><strong>FX</strong> — exchangerate.host or Frankfurter (free, no key).</li>
+          <li><strong>Duty</strong> — 15% default, user-configurable.</li>
+          <li><strong>Proxy fees</strong> — per-provider fee tables server-side; refresh quarterly.</li>
+        </ul>
+        <h4>Card matching (the hard part)</h4>
+        <p>Japanese listings often omit the English set name and use Japanese card names. Build a fuzzy matcher on Japanese name + set code + collector number → English TCGplayer ID. Start with a curated top-500 mapping; expand with embeddings. Show a match confidence score; let users correct — every correction improves the database.</p>
+        <h4>Suggested backend (when outgrowing static)</h4>
+        <p>Next.js or SvelteKit · Postgres (positions, users, card mappings) · BullMQ for screening jobs · thin API over Apify + TCGplayer/eBay + FX · Clerk or Auth.js when paid tiers land.</p>
+
+        <h3>5 · Risks &amp; mitigations</h3>
+        <table>
+          <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+          <tbody>
+            <tr><td>Scraper fragility / API changes</td><td>Managed Apify actors; CSV import fallback</td></tr>
+            <tr><td>Card-matching errors</td><td>Curated top-500 mapping; confidence scores; user corrections</td></tr>
+            <tr><td>Duty / FX policy changes</td><td>User-configurable, never hard-coded as truth</td></tr>
+            <tr><td>Big player copies the feature</td><td>Moat = position tracker + Japan supply-side depth, not collection tracking</td></tr>
+            <tr><td>Marketplace ToS</td><td>Licensed actors that handle compliance; no direct scrapers</td></tr>
+            <tr><td>Legal / IP</td><td>Tool not game. No official artwork, sprites, or game assets. "Not affiliated with Nintendo/Creatures/GAME FREAK/The Pokémon Company."</td></tr>
+          </tbody>
+        </table>
+
+        <h3>6 · Roadmap</h3>
+        <p><span class="tag">Phase 1 · wks 1–4</span>Calculator + free deal feed. Mercari JP→TCGplayer US, top 500 cards. Editable fee/duty/FX. Daily free deal feed. Validate usage + sharing.</p>
+        <p><span class="tag">Phase 2 · wks 5–8</span>Suruga-ya edition flags + position tracker. Launch Flipper ($19) and Operator ($49).</p>
+        <p><span class="tag">Phase 3 · wks 9–12</span>Bulk screening queue + second corridor (AU/NZ or UK→US) + proxy affiliate links.</p>
+        <p><span class="tag">Phase 4 · mo 4+</span>Public API + aggregated arbitrage-spread data licensing.</p>
+
+        <h3>7 · Next tasks (highest leverage first)</h3>
+        <ol>
+          <li><strong>Card-matching module</strong> — a JSON mapping of top-500 Japanese→English card IDs plus a fuzzy matcher with a confidence score and a UI correction hook. This is the real engineering moat.</li>
+          <li><strong>Deal feed endpoint</strong> — a backend job that runs scraped listings through the same math and returns those above an ROI threshold; wire the Deal Feed tab to it with loading and error states.</li>
+          <li><strong>Bulk Screen tab</strong> — textarea for 50 card names, POST to a screening endpoint, sortable results table with an ROI threshold slider. Reuses the calculator math; never reimplement the formula.</li>
+        </ol>
+        <p><strong>Rule for every future change:</strong> the landed-cost math lives in exactly one place (the compute function in this file). Every new surface — feed, bulk screen, API, mobile — calls it rather than reimplementing the formula. Change the formula in one place, everything updates.</p>
+
+        <h3>8 · Legal</h3>
+        <p>Not affiliated with Nintendo, Creatures, GAME FREAK, or The Pokémon Company. This is a <strong>tool for resellers</strong>, not a game. Do not use official artwork, sprites, or game assets in the UI or branding. The name is <strong>Koban</strong> — never a portmanteau containing "Poko", "Poké", "Pocket", "TCG", or "Card" in a brand position. The word "Pokémon" appears only descriptively in page titles, meta descriptions, and body copy. Follow the terms of service of every marketplace and API you integrate.</p>
+
+        <h3>9 · Name &amp; logo</h3>
+        <p><strong>Koban</strong> (小判) is the Edo-period gold coin that moved along Japan's trade routes. It signals Japan + money + movement across borders in one word, is sayable and spellable from hearing, and has a one-sentence story. The logo is an <strong>oval</strong> koban split by a horizontal gap terminating in a right-pointing chevron — coin and direction in one gesture. The oval (never a circle) is the deliberate legal distance from a Poké Ball. Gold is the app's accent colour, so logo and product are the same object.</p>
+        <p><strong>Variants:</strong> full lockup (coin + wordmark), stacked lockup, icon only, mono black, mono white. Below 48px drop the rim stroke — the gap must still read at 32px, because that's the size that ends up in the browser tab.</p>
+
+      </div>
+    </details>
+  </section>
+
+  <script>
+    /* Koban — Japan→US arbitrage desk (single-file prototype)
+     * All state lives in localStorage. No network calls.
+     */
+
+    const $ = (id) => document.getElementById(id);
+    const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+
+    const fmtUSD = (n) => Number.isFinite(n)
+      ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      : '—';
+    const fmtJPY = (n) => Number.isFinite(n)
+      ? '¥' + Math.round(n).toLocaleString('en-US')
+      : '—';
+    const fmtPct = (n) => Number.isFinite(n) ? n.toFixed(1) + '%' : '—';
+
+    /* ---------- Config ---------- */
+    const DEFAULTS = {
+      fx: 150,
+      dutyPct: 15,
+      platformFeePct: 12.5,
+      outboundUSD: 5,
+      proxy: 'zenmarket'
+    };
+
+    const PROXY_PRESETS = {
+      zenmarket: { perItem: 300, perOrder: 0 },
+      buyee:     { perItem: 0,   perOrder: 500 },
+      fromjapan: { perItem: 0,   perOrder: 300 },
+      custom:    { perItem: 0,   perOrder: 0 }
+    };
+
+    const PLATFORM_FEES = { ebay: 12.5, tcgplayer: 10.25, direct: 0 };
+
+    const STATUS_FLOW = ['SOURCED', 'IN_TRANSIT', 'IN_HAND', 'LISTED'];
+    const STATUS_CLASS = {
+      SOURCED: 'sourced',
+      IN_TRANSIT: 'transit',
+      IN_HAND: 'hand',
+      LISTED: 'listed',
+      SOLD: 'sold'
+    };
+
+    /* ---------- Storage ---------- */
+    function loadSettings() {
+      try {
+        return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('arb_settings') || '{}') };
+      } catch { return { ...DEFAULTS }; }
+    }
+    function persistSettings(s) { localStorage.setItem('arb_settings', JSON.stringify(s)); }
+    function loadPositions() {
+      try { return JSON.parse(localStorage.getItem('arb_positions') || '[]'); }
+      catch { return []; }
+    }
+    function persistPositions(list) { localStorage.setItem('arb_positions', JSON.stringify(list)); }
+
+    /* ---------- Calculator math — single source of truth ---------- */
+    function estimateIntlShipping(grams) {
+      if (grams <= 0) return 0;
+      if (grams <= 500)  return 2500;
+      if (grams <= 1000) return 3500;
+      if (grams <= 1500) return 4500;
+      if (grams <= 2000) return 5500;
+      return 5500 + Math.ceil((grams - 2000) / 500) * 800;
+    }
+
+    function readCalculator() {
+      return {
+        cardName: $('cardName').value.trim(),
+        sourceMarket: $('sourceMarket').value,
+        priceJPY: num($('priceJPY').value),
+        qty: Math.max(1, Math.floor(num($('qty').value)) || 1),
+        proxyService: $('proxyService').value,
+        proxyFeeItem: num($('proxyFeeItem').value),
+        proxyFeeOrder: num($('proxyFeeOrder').value),
+        domesticJPY: num($('domesticJPY').value),
+        weightG: num($('weightG').value),
+        autoIntl: $('autoIntl').checked,
+        intlJPY: num($('intlJPY').value),
+        saleUSD: num($('saleUSD').value),
+        platform: $('platform').value,
+        platformFeePct: num($('platformFeePct').value),
+        outboundUSD: num($('outboundUSD').value),
+        fxRate: num($('fxRate').value) || 150,
+        dutyPct: num($('dutyPct').value)
+      };
+    }
+
+    function compute(i) {
+      const fx = i.fxRate > 0 ? i.fxRate : 150;
+      const qty = i.qty || 1;
+
+      const intlJPY = i.autoIntl ? estimateIntlShipping(i.weightG) : i.intlJPY;
+      const itemJPY = i.priceJPY * qty;
+      const proxyJPY = i.proxyFeeItem * qty + i.proxyFeeOrder;
+      const totalJPY = itemJPY + proxyJPY + i.domesticJPY + intlJPY;
+      const totalUSD = totalJPY / fx;
+
+      const customsUSD = (itemJPY + intlJPY) / fx;
+      const dutyUSD = customsUSD * (i.dutyPct / 100);
+      const landedCostUSD = totalUSD + dutyUSD;
+
+      const grossUSD = i.saleUSD * qty;
+      const platformFeeUSD = grossUSD * (i.platformFeePct / 100);
+      const outboundUSD = i.outboundUSD * qty;
+      const netProceedsUSD = grossUSD - platformFeeUSD - outboundUSD;
+      const netProfitUSD = netProceedsUSD - landedCostUSD;
+      const roi = landedCostUSD > 0 ? (netProfitUSD / landedCostUSD) * 100 : 0;
+      const breakEvenPerUnit = i.platformFeePct < 100
+        ? (landedCostUSD + outboundUSD) / (1 - i.platformFeePct / 100) / qty
+        : Infinity;
+
+      return {
+        intlJPY, itemJPY, proxyJPY, totalJPY, totalUSD, customsUSD, dutyUSD,
+        landedCostUSD, grossUSD, platformFeeUSD, outboundUSD, netProceedsUSD,
+        netProfitUSD, roi, breakEvenPerUnit, qty
+      };
+    }
+
+    function renderResults(i, r) {
+      $('resLanded').textContent = fmtUSD(r.landedCostUSD);
+      $('resNetProceeds').textContent = fmtUSD(r.netProceedsUSD);
+      $('resBreakEven').textContent = fmtUSD(r.breakEvenPerUnit);
+      $('resDuty').textContent = fmtUSD(r.dutyUSD);
+      $('resFees').textContent = fmtUSD(r.platformFeeUSD);
+      $('resTotalJPY').textContent = fmtJPY(r.totalJPY);
+
+      const profitEl = $('resProfit');
+      const roiEl = $('resRoi');
+      profitEl.textContent = (r.netProfitUSD >= 0 ? '+' : '') + fmtUSD(r.netProfitUSD);
+      roiEl.textContent = fmtPct(r.roi);
+      profitEl.classList.toggle('pos', r.netProfitUSD >= 0);
+      profitEl.classList.toggle('neg', r.netProfitUSD < 0);
+      roiEl.classList.toggle('pos', r.roi >= 0);
+      roiEl.classList.toggle('neg', r.roi < 0);
+
+      const badge = $('resBadge');
+      badge.className = 'badge';
+      if (r.roi < 0) { badge.classList.add('bad'); badge.textContent = 'LOSS'; }
+      else if (r.roi < 15) { badge.classList.add('warn'); badge.textContent = 'THIN'; }
+      else { badge.classList.add('good'); badge.textContent = 'GOOD'; }
+
+      const verdict = $('resVerdict');
+      if (r.roi < 0) {
+        verdict.textContent = `This listing loses ${fmtUSD(Math.abs(r.netProfitUSD))} after all fees. You need at least ${fmtUSD(r.breakEvenPerUnit)}/unit on the US side to break even.`;
+      } else {
+        verdict.textContent = `Clears ${fmtUSD(r.netProfitUSD)} total (${fmtPct(r.roi)} ROI). Break-even US price is ${fmtUSD(r.breakEvenPerUnit)}/unit.`;
+      }
+    }
+
+    function recompute() {
+      const i = readCalculator();
+      const r = compute(i);
+      renderResults(i, r);
+      return { i, r };
+    }
+
+    /* ---------- Proxy presets / intl field ---------- */
+    function applyProxyPreset() {
+      const sel = $('proxyService').value;
+      if (sel === 'custom') return;
+      const p = PROXY_PRESETS[sel];
+      $('proxyFeeItem').value = p.perItem;
+      $('proxyFeeOrder').value = p.perOrder;
+    }
+
+    function updateIntlField() {
+      const auto = $('autoIntl').checked;
+      const field = $('intlJPY');
+      field.readOnly = auto;
+      if (auto) field.value = estimateIntlShipping(num($('weightG').value));
+    }
+
+    /* ---------- Settings ---------- */
+    function initSettings() {
+      const s = loadSettings();
+      $('setFx').value = s.fx;
+      $('setDuty').value = s.dutyPct;
+      $('setPlatformFee').value = s.platformFeePct;
+      $('setOutbound').value = s.outboundUSD;
+      $('setProxy').value = s.proxy;
+    }
+
+    function applySettingsToCalculator() {
+      const s = loadSettings();
+      $('fxRate').value = s.fx;
+      $('dutyPct').value = s.dutyPct;
+      $('platformFeePct').value = s.platformFeePct;
+      $('outboundUSD').value = s.outboundUSD;
+      $('proxyService').value = s.proxy;
+      applyProxyPreset();
+      updateIntlField();
+    }
+
+    /* ---------- Tracker ---------- */
+    function realizedMetrics(p) {
+      const qty = p.qty || 1;
+      const fee = (p.platformFeePct || 0) / 100;
+      const gross = (p.soldPriceUSD || 0) * qty;
+      const net = gross * (1 - fee) - (p.outboundUSD || 0) * qty;
+      const profit = net - (p.landedCostUSD || 0);
+      const roi = p.landedCostUSD > 0 ? (profit / p.landedCostUSD) * 100 : 0;
+      return { profit, roi };
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function renderTracker() {
+      const list = loadPositions();
+      const tbody = $('trackerBody');
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty">No positions yet. Use the calculator and hit "Save as Position".</td></tr>`;
+      } else {
+        tbody.innerHTML = list.map((p) => {
+          const isSold = p.status === 'SOLD';
+          const m = isSold ? realizedMetrics(p) : null;
+          const pnl = isSold
+            ? `<span class="${m.profit >= 0 ? 'good-text' : 'bad-text'}">${(m.profit >= 0 ? '+' : '') + fmtUSD(m.profit)}</span>`
+            : '—';
+          const roi = isSold
+            ? `<span class="${m.roi >= 0 ? 'good-text' : 'bad-text'}">${fmtPct(m.roi)}</span>`
+            : '—';
+          const target = isSold ? fmtUSD(p.soldPriceUSD) : fmtUSD(p.salePriceUSD);
+          const canAdvance = !isSold && STATUS_FLOW.indexOf(p.status) < STATUS_FLOW.length - 1;
+
+          return `
+            <tr>
+              <td>${escapeHtml(p.cardName)}</td>
+              <td><span class="pill ${STATUS_CLASS[p.status]}">${p.status.replace('_', ' ')}</span></td>
+              <td>${p.qty}</td>
+              <td>${fmtUSD(p.landedCostUSD)}</td>
+              <td>${target}</td>
+              <td>${pnl}</td>
+              <td>${roi}</td>
+              <td>
+                ${canAdvance ? `<button class="row-btn" data-action="advance" data-id="${p.id}">Advance</button>` : ''}
+                ${!isSold ? `<button class="row-btn" data-action="sold" data-id="${p.id}">Mark Sold</button>` : ''}
+                <button class="row-btn danger" data-action="delete" data-id="${p.id}">Delete</button>
+              </td>
+            </tr>`;
+        }).join('');
+      }
+
+      const open = list.filter((p) => p.status !== 'SOLD');
+      const sold = list.filter((p) => p.status === 'SOLD');
+      const invested = open.reduce((s, p) => s + (p.landedCostUSD || 0), 0);
+      const realized = sold.reduce((s, p) => s + realizedMetrics(p).profit, 0);
+      const rois = sold.map((p) => realizedMetrics(p).roi).filter(Number.isFinite);
+      const avgRoi = rois.length ? rois.reduce((a, b) => a + b, 0) / rois.length : 0;
+
+      $('sumOpenCount').textContent = String(open.length);
+      $('sumInvested').textContent = fmtUSD(invested);
+      const realizedEl = $('sumRealized');
+      realizedEl.textContent = (realized >= 0 ? '+' : '') + fmtUSD(realized);
+      realizedEl.classList.toggle('pos', realized >= 0);
+      realizedEl.classList.toggle('neg', realized < 0);
+      $('sumAvgRoi').textContent = fmtPct(avgRoi);
+    }
+
+    function savePositionFromCalculator() {
+      const { i, r } = recompute();
+      if (!i.cardName) { alert('Add a card name first.'); return; }
+
+      const list = loadPositions();
+      list.unshift({
+        id: (crypto.randomUUID ? crypto.randomUUID() : 'p_' + Date.now()),
+        cardName: i.cardName,
+        sourceMarket: i.sourceMarket,
+        qty: r.qty,
+        priceJPY: i.priceJPY,
+        fxRate: i.fxRate,
+        landedCostUSD: r.landedCostUSD,
+        salePriceUSD: i.saleUSD,
+        platformFeePct: i.platformFeePct,
+        outboundUSD: i.outboundUSD,
+        status: 'SOURCED',
+        createdAt: new Date().toISOString(),
+        soldPriceUSD: null,
+        soldAt: null
+      });
+      persistPositions(list);
+      renderTracker();
+      alert('Saved to tracker.');
+    }
+
+    function advanceStatus(id) {
+      const list = loadPositions();
+      const p = list.find((x) => x.id === id);
+      if (!p) return;
+      const idx = STATUS_FLOW.indexOf(p.status);
+      if (idx >= 0 && idx < STATUS_FLOW.length - 1) {
+        p.status = STATUS_FLOW[idx + 1];
+        persistPositions(list);
+        renderTracker();
+      }
+    }
+
+    function markSold(id) {
+      const raw = prompt('Sold price per unit (USD)?');
+      if (raw === null) return;
+      const price = parseFloat(raw);
+      if (!Number.isFinite(price) || price < 0) { alert('Invalid price.'); return; }
+      const list = loadPositions();
+      const p = list.find((x) => x.id === id);
+      if (!p) return;
+      p.status = 'SOLD';
+      p.soldPriceUSD = price;
+      p.soldAt = new Date().toISOString();
+      persistPositions(list);
+      renderTracker();
+    }
+
+    function deletePosition(id) {
+      if (!confirm('Delete this position?')) return;
+      persistPositions(loadPositions().filter((x) => x.id !== id));
+      renderTracker();
+    }
+
+    function seedExample() {
+      const now = Date.now();
+      const examples = [
+        {
+          id: 'seed_' + now + '_1',
+          cardName: 'Charizard VMAX 020/189',
+          sourceMarket: 'mercari',
+          qty: 1, priceJPY: 3000, fxRate: 150,
+          landedCostUSD: 47.50, salePriceUSD: 75,
+          platformFeePct: 12.5, outboundUSD: 5,
+          status: 'SOLD',
+          createdAt: new Date(now - 86400000 * 10).toISOString(),
+          soldPriceUSD: 75,
+          soldAt: new Date(now - 86400000 * 2).toISOString()
+        },
+        {
+          id: 'seed_' + now + '_2',
+          cardName: 'VSTAR Universe Booster Box',
+          sourceMarket: 'surugaya',
+          qty: 1, priceJPY: 12000, fxRate: 150,
+          landedCostUSD: 133.83, salePriceUSD: 210,
+          platformFeePct: 12.5, outboundUSD: 12,
+          status: 'IN_TRANSIT',
+          createdAt: new Date(now - 86400000 * 4).toISOString(),
+          soldPriceUSD: null, soldAt: null
+        },
+        {
+          id: 'seed_' + now + '_3',
+          cardName: 'Pikachu 25th Promo (×3)',
+          sourceMarket: 'yahoo',
+          qty: 3, priceJPY: 800, fxRate: 150,
+          landedCostUSD: 45.57, salePriceUSD: 25,
+          platformFeePct: 12.5, outboundUSD: 5,
+          status: 'SOURCED',
+          createdAt: new Date(now - 86400000 * 1).toISOString(),
+          soldPriceUSD: null, soldAt: null
+        }
+      ];
+      persistPositions([...examples, ...loadPositions()]);
+      renderTracker();
+    }
+
+    function exportPositions() {
+      const data = JSON.stringify(loadPositions(), null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `koban-positions-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    /* ---------- Copy summary ---------- */
+    function copySummary() {
+      const { i, r } = recompute();
+      const lines = [
+        `Koban — landed-cost summary`,
+        `Card: ${i.cardName || '(unnamed)'}`,
+        `Source: ${i.sourceMarket} @ ${fmtJPY(i.priceJPY)} × ${r.qty}`,
+        `Proxy: ${i.proxyService} (${fmtJPY(i.proxyFeeItem)}/item + ${fmtJPY(i.proxyFeeOrder)}/order)`,
+        `Domestic JP ship: ${fmtJPY(i.domesticJPY)}`,
+        `International ship: ${fmtJPY(r.intlJPY)}`,
+        `FX: ${i.fxRate} JPY/USD | Duty: ${i.dutyPct}%`,
+        `---`,
+        `Total JPY outlay: ${fmtJPY(r.totalJPY)}`,
+        `Landed cost (USD): ${fmtUSD(r.landedCostUSD)} (incl. ${fmtUSD(r.dutyUSD)} duty)`,
+        `US sale price: ${fmtUSD(i.saleUSD)}/unit`,
+        `Platform fee (${i.platformFeePct}%): ${fmtUSD(r.platformFeeUSD)}`,
+        `Net proceeds: ${fmtUSD(r.netProceedsUSD)}`,
+        `Net profit: ${fmtUSD(r.netProfitUSD)} (${fmtPct(r.roi)} ROI)`,
+        `Break-even US price: ${fmtUSD(r.breakEvenPerUnit)}/unit`
+      ];
+      navigator.clipboard.writeText(lines.join('\n'))
+        .then(() => alert('Summary copied to clipboard.'))
+        .catch(() => alert('Clipboard unavailable — check console.'));
+    }
+
+    /* ---------- Tabs ---------- */
+    function initTabs() {
+      document.querySelectorAll('.tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.querySelectorAll('.panel').forEach((p) => p.classList.add('hidden'));
+          $('tab-' + btn.dataset.tab).classList.remove('hidden');
+          if (btn.dataset.tab === 'tracker') renderTracker();
+        });
+      });
+    }
+
+    /* ---------- Wire-up ---------- */
+    function initCalculatorListeners() {
+      $('tab-calculator').addEventListener('input', (e) => {
+        if (e.target.id === 'weightG') updateIntlField();
+        recompute();
+      });
+      $('tab-calculator').addEventListener('change', (e) => {
+        if (e.target.id === 'proxyService') applyProxyPreset();
+        if (e.target.id === 'autoIntl') updateIntlField();
+        if (e.target.id === 'platform') {
+          $('platformFeePct').value = PLATFORM_FEES[e.target.value] ?? 12.5;
+        }
+        recompute();
+      });
+
+      $('saveBtn').addEventListener('click', savePositionFromCalculator);
+      $('copyBtn').addEventListener('click', copySummary);
+      $('resetBtn').addEventListener('click', () => {
+        $('cardName').value = '';
+        $('priceJPY').value = 3000;
+        $('qty').value = 1;
+        $('saleUSD').value = 75;
+        applySettingsToCalculator();
+        recompute();
+      });
+    }
+
+    function initTrackerListeners() {
+      $('trackerBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const { action, id } = btn.dataset;
+        if (action === 'advance') advanceStatus(id);
+        else if (action === 'sold') markSold(id);
+        else if (action === 'delete') deletePosition(id);
+      });
+      $('seedBtn').addEventListener('click', seedExample);
+      $('exportBtn').addEventListener('click', exportPositions);
+      $('clearBtn').addEventListener('click', () => {
+        if (!confirm('Delete ALL positions? This cannot be undone.')) return;
+        persistPositions([]);
+        renderTracker();
+      });
+    }
+
+    function initSettingsListeners() {
+      $('saveSettingsBtn').addEventListener('click', () => {
+        persistSettings({
+          fx: num($('setFx').value) || DEFAULTS.fx,
+          dutyPct: num($('setDuty').value),
+          platformFeePct: num($('setPlatformFee').value),
+          outboundUSD: num($('setOutbound').value),
+          proxy: $('setProxy').value
+        });
+        applySettingsToCalculator();
+        recompute();
+        alert('Defaults saved.');
+      });
+      $('resetSettingsBtn').addEventListener('click', () => {
+        localStorage.removeItem('arb_settings');
+        initSettings();
+        applySettingsToCalculator();
+        recompute();
+      });
+    }
+
+    /* ---------- Boot ---------- */
+    document.addEventListener('DOMContentLoaded', () => {
+      initSettings();
+      initTabs();
+      applySettingsToCalculator();
+      initCalculatorListeners();
+      initTrackerListeners();
+      initSettingsListeners();
+      updateIntlField();
+      recompute();
+      renderTracker();
+    });
+  </script>
+</body>
+</html>
