@@ -462,7 +462,7 @@
                 <button type="button" data-v="direct">Direct</button>
               </div>
               <input type="hidden" id="platform" value="ebay" />
-              <p class="hint">Fee auto-fills: eBay 12.5% · TCGplayer 10.25% · Direct 0%.</p>
+              <p class="hint">Fees auto-fill: eBay 13.25% + $0.40/order · TCGplayer 13.25% + $0.30/order · Direct 0%.</p>
             </div>
           </div>
 
@@ -483,7 +483,7 @@
                   <button type="button" data-v="custom">Custom</button>
                 </div>
                 <input type="hidden" id="proxyService" value="zenmarket" />
-                <p class="hint">ZenMarket ¥300/item · Buyee ¥500/order · FromJapan ¥300/order</p>
+                <p class="hint">ZenMarket ¥800/item on Mercari &amp; Yahoo, ¥500 on shops like Suruga-ya · Buyee ¥500/order · FromJapan ¥500/order. Payment/deposit fees (about 1%+) aren’t included.</p>
               </div>
               <div class="row field">
                 <div><label class="lbl" for="proxyFeeItem">Proxy fee / item</label><div class="input"><span class="pre">¥</span><input id="proxyFeeItem" type="number" inputmode="decimal" min="0" value="300" /></div></div>
@@ -511,14 +511,19 @@
                 </div>
                 <div>
                   <label class="lbl" for="dutyPct">Import duty</label>
-                  <div class="input"><input id="dutyPct" type="number" inputmode="decimal" min="0" step="0.1" value="15" /><span class="suf">%</span></div>
+                  <div class="input"><input id="dutyPct" type="number" inputmode="decimal" min="0" step="0.1" value="12.5" /><span class="suf">%</span></div>
                 </div>
               </div>
               <div class="row field">
-                <div><label class="lbl" for="platformFeePct">Platform fee</label><div class="input"><input id="platformFeePct" type="number" inputmode="decimal" min="0" step="0.1" value="12.5" /><span class="suf">%</span></div></div>
-                <div><label class="lbl" for="outboundUSD">Outbound ship / unit</label><div class="input"><span class="pre">$</span><input id="outboundUSD" type="number" inputmode="decimal" min="0" step="0.01" value="5" /></div></div>
+                <div><label class="lbl" for="platformFeePct">Platform fee</label><div class="input"><input id="platformFeePct" type="number" inputmode="decimal" min="0" step="0.1" value="13.25" /><span class="suf">%</span></div></div>
+                <div><label class="lbl" for="platformFixedUSD">Fixed fee / order</label><div class="input"><span class="pre">$</span><input id="platformFixedUSD" type="number" inputmode="decimal" min="0" step="0.01" value="0.40" /></div></div>
               </div>
-              <p class="hint">Duty default 15% (HTS 9504.40.0000, Japan origin, effective Apr 2025). FX and duty are inputs, not constants — check them before a big buy.</p>
+              <div class="row field">
+                <div><label class="lbl" for="outboundUSD">Outbound ship / unit</label><div class="input"><span class="pre">$</span><input id="outboundUSD" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" /></div></div>
+                <div><label class="lbl" for="clearanceUSD">Carrier clearance fee <small>per parcel</small></label><div class="input"><span class="pre">$</span><input id="clearanceUSD" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" /></div></div>
+              </div>
+              <p class="hint">Some carriers (DHL, FedEx, UPS) add a clearance fee on top of duty, reported at roughly $14–29. Check your proxy’s quote.</p>
+              <p class="hint">Duty default 12.5%: the combined US rate on most Japanese goods since 24 Jul 2026. Trading cards have a 0% base rate (HTS 9504.40), so all 12.5% is the extra duty. It’s charged on the item price, not on shipping. Rates change, so check before a big buy.</p>
             </div>
           </details>
         </div>
@@ -635,36 +640,36 @@ proxyJPY    = FI × Q + FO
 totalJPY    = itemJPY + proxyJPY + D + intlJPY
 totalUSD    = totalJPY / FX
 
-customsUSD  = (itemJPY + intlJPY) / FX     ← CIF: goods + freight
+customsUSD  = itemJPY / FX                 ← US duty is on goods value, not freight
 dutyUSD     = customsUSD × (DR / 100)
-landedCost  = totalUSD + dutyUSD
+landedCost  = totalUSD + dutyUSD + clearanceUSD
 
 grossUSD    = S × Q
-platformFee = grossUSD × (PF / 100)
+platformFee = grossUSD × (PF / 100) + fixedFeePerOrder
 outboundUSD = OB × Q
 netProceeds = grossUSD − platformFee − outboundUSD
 netProfit   = netProceeds − landedCost
 roi         = netProfit / landedCost × 100
 
-breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
-        <p><strong>International shipping estimator</strong> (auto mode): ≤500g → ¥2,500 · ≤1000g → ¥3,500 · ≤1500g → ¥4,500 · ≤2000g → ¥5,500 · +500g → +¥800.</p>
-        <p><strong>Defaults:</strong> FX 150 JPY/USD · Duty <strong>15%</strong> (HTS 9504.40.0000, Japan origin, effective 2025-04-05) · eBay FVF 12.5% · TCGplayer 10.25% · Direct 0% · Outbound $5/unit · Proxy ZenMarket.</p>
+breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</div>
+        <p><strong>International shipping estimator</strong> (auto mode): the published Japan Post EMS rate to the US (Zone 4), e.g. ≤500g ¥3,900 · ≤1kg ¥5,300 · ≤2kg ¥7,900 · ≤3kg ¥10,300, extrapolated beyond 3kg. Proxies quote their own carriers, so enter your proxy's real quote when you have it. Japan Post has announced an EMS revision from 1 Feb 2027 that raises US rates sharply — update the table then.</p>
+        <p><strong>Defaults (checked Dec 2026):</strong> FX: live rate fetched on load (fallback 150) · Duty <strong>12.5%</strong> (Section 301 combined rate on Japanese goods since 24 Jul 2026; trading cards have a 0% base rate) · eBay 13.25% + $0.40/order · TCGplayer 13.25% + $0.30/order · Direct 0% · Proxy ZenMarket (¥800/item on Mercari and Yahoo, ¥500 on shops such as Suruga-ya) · Buyee ¥500/order · FromJapan ¥500/order. Outbound shipping, domestic JP shipping and carrier clearance fees start blank because they depend on the user. <strong>Not modelled yet:</strong> proxy deposit/payment fees (about 1%+), tax on shipping charged to buyers, and per-listing (rather than per-unit) proxy fees on multi-unit lots.</p>
         <p>FX and duty are <strong>user-editable inputs, never hard-coded truths</strong>. Duty is a policy variable that has changed before and will change again.</p>
         <p><strong>Result badge:</strong> LOSS if ROI &lt; 0 · THIN if 0 ≤ ROI &lt; 15 · GOOD if ROI ≥ 15.</p>
 
         <h4>Worked example (defaults)</h4>
-        <p>¥3,000 item × 1, 300g parcel, ZenMarket, domestic ¥500, eBay 12.5%, outbound $5, FX 150, duty 15%, US sale $75:</p>
+        <p>¥3,000 Mercari item × 1, 300g parcel, ZenMarket, domestic ¥500, eBay 13.25% + $0.40, outbound $5, FX 150, duty 12.5%, US sale $75:</p>
         <table>
           <tbody>
-            <tr><td>Total JPY outlay</td><td>¥6,300</td></tr>
-            <tr><td>Landed cost (USD)</td><td>$47.50</td></tr>
-            <tr><td>Duty paid</td><td>$5.50</td></tr>
-            <tr><td>Platform fees</td><td>$9.38</td></tr>
-            <tr><td>Net proceeds</td><td>$60.63</td></tr>
-            <tr><td>Net profit</td><td>+$13.13</td></tr>
-            <tr><td>ROI</td><td>27.6%</td></tr>
-            <tr><td>Break-even US price</td><td>$60.00/unit</td></tr>
-            <tr><td>Badge</td><td>GOOD</td></tr>
+            <tr><td>Total JPY outlay</td><td>¥8,200</td></tr>
+            <tr><td>Landed cost (USD)</td><td>$57.17</td></tr>
+            <tr><td>Duty paid</td><td>$2.50</td></tr>
+            <tr><td>Platform fees</td><td>$10.34</td></tr>
+            <tr><td>Net proceeds</td><td>$59.66</td></tr>
+            <tr><td>Net profit</td><td>+$2.50</td></tr>
+            <tr><td>ROI</td><td>4.4%</td></tr>
+            <tr><td>Break-even US price</td><td>$72.12/unit</td></tr>
+            <tr><td>Badge</td><td>THIN</td></tr>
           </tbody>
         </table>
 
@@ -809,18 +814,30 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
     const signed = (n) => (n >= 0 ? '+' : '−') + fmtUSD(Math.abs(n));
 
     /* ---------- Config ---------- */
-    const DEFAULTS = { fx: 150, dutyPct: 15, platformFeePct: 12.5, outboundUSD: 5, proxy: 'zenmarket' };
+    const DEFAULTS = { fx: 150, dutyPct: 12.5, platformFeePct: 13.25, outboundUSD: 0, proxy: 'zenmarket' };
     const DEFAULT_DOMESTIC_JPY = 500;
 
-    const PROXY_PRESETS = {
-      zenmarket: { perItem: 300, perOrder: 0 },
-      buyee:     { perItem: 0,   perOrder: 500 },
-      fromjapan: { perItem: 0,   perOrder: 300 },
-      custom:    { perItem: 0,   perOrder: 0 }
-    };
+    /* Proxy service fees (JPY). Source: each service's published fee page, checked Dec 2026.
+     * ZenMarket charges per item: ¥800 on Mercari and Yahoo/JDirectItems auctions, ¥500 on shops such as Suruga-ya.
+     * Buyee charges ¥500 per order (raised from ¥300 on 1 Apr 2026 per third-party reports). FromJapan: ¥500 per order.
+     * Deposit/payment-gateway fees (about 1%+) are not included. */
+    function proxyFees(proxy, market) {
+      switch (proxy) {
+        case 'zenmarket': return { perItem: market === 'surugaya' ? 500 : 800, perOrder: 0 };
+        case 'buyee':     return { perItem: 0, perOrder: 500 };
+        case 'fromjapan': return { perItem: 0, perOrder: 500 };
+        default:          return { perItem: 0, perOrder: 0 };
+      }
+    }
+
     const PROXY_LABEL = { zenmarket: 'ZenMarket', buyee: 'Buyee', fromjapan: 'FromJapan', custom: 'Custom proxy' };
     const MARKET_LABEL = { mercari: 'Mercari', surugaya: 'Suruga-ya', yahoo: 'Yahoo Auctions' };
-    const PLATFORM_FEES = { ebay: 12.5, tcgplayer: 10.25, direct: 0 };
+    /* US selling fees: eBay 13.25% + $0.40/order (collectible card games; $0.30 if order ≤ $10). TCGplayer 10.75% + 2.5% processing + $0.30. */
+    const PLATFORM_FEES = {
+      ebay:      { pct: 13.25, fixed: 0.40 },
+      tcgplayer: { pct: 13.25, fixed: 0.30 },
+      direct:    { pct: 0,     fixed: 0 }
+    };
 
     const STATUS_FLOW = ['SOURCED', 'IN_TRANSIT', 'IN_HAND', 'LISTED'];
     const STATUS_LABEL = { SOURCED: 'Sourced', IN_TRANSIT: 'In transit', IN_HAND: 'In hand', LISTED: 'Listed', SOLD: 'Sold' };
@@ -869,13 +886,15 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
     }
 
     /* ---------- Calculator math — single source of truth ---------- */
+    /* Japan Post EMS to the USA (Zone 4), published rates incl. extra charges. Proxies quote their own
+     * carriers, so treat this as a reference and override it with your proxy's quote when you have one.
+     * Beyond 3kg the table is extrapolated at the last step (+¥1,200 per 500g). */
+    const EMS_US = [[500, 3900], [600, 4180], [700, 4460], [800, 4740], [900, 5020], [1000, 5300],
+                    [1250, 5990], [1500, 6600], [1750, 7290], [2000, 7900], [2500, 9100], [3000, 10300]];
     function estimateIntlShipping(grams) {
       if (grams <= 0) return 0;
-      if (grams <= 500)  return 2500;
-      if (grams <= 1000) return 3500;
-      if (grams <= 1500) return 4500;
-      if (grams <= 2000) return 5500;
-      return 5500 + Math.ceil((grams - 2000) / 500) * 800;
+      for (const [max, yen] of EMS_US) if (grams <= max) return yen;
+      return 10300 + Math.ceil((grams - 3000) / 500) * 1200;
     }
 
     function readCalculator() {
@@ -894,6 +913,8 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         saleUSD: num($('saleUSD').value),
         platform: $('platform').value,
         platformFeePct: num($('platformFeePct').value),
+        platformFixedUSD: num($('platformFixedUSD').value),
+        clearanceUSD: num($('clearanceUSD').value),
         outboundUSD: num($('outboundUSD').value),
         fxRate: num($('fxRate').value) || 150,
         dutyPct: num($('dutyPct').value)
@@ -910,23 +931,24 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       const totalJPY = itemJPY + proxyJPY + i.domesticJPY + intlJPY;
       const totalUSD = totalJPY / fx;
 
-      const customsUSD = (itemJPY + intlJPY) / fx;
+      const customsUSD = itemJPY / fx; // US customs value excludes international freight
       const dutyUSD = customsUSD * (i.dutyPct / 100);
-      const landedCostUSD = totalUSD + dutyUSD;
+      const clearanceUSD = i.clearanceUSD || 0;
+      const landedCostUSD = totalUSD + dutyUSD + clearanceUSD;
 
       const grossUSD = i.saleUSD * qty;
-      const platformFeeUSD = grossUSD * (i.platformFeePct / 100);
+      const platformFeeUSD = grossUSD * (i.platformFeePct / 100) + (i.platformFixedUSD || 0);
       const outboundUSD = i.outboundUSD * qty;
       const netProceedsUSD = grossUSD - platformFeeUSD - outboundUSD;
       const netProfitUSD = netProceedsUSD - landedCostUSD;
       const roi = landedCostUSD > 0 ? (netProfitUSD / landedCostUSD) * 100 : 0;
       const breakEvenPerUnit = i.platformFeePct < 100
-        ? (landedCostUSD + outboundUSD) / (1 - i.platformFeePct / 100) / qty
+        ? (landedCostUSD + (i.platformFixedUSD || 0) + outboundUSD) / (1 - i.platformFeePct / 100) / qty
         : Infinity;
 
       return {
         intlJPY, itemJPY, proxyJPY, totalJPY, totalUSD, customsUSD, dutyUSD,
-        landedCostUSD, grossUSD, platformFeeUSD, outboundUSD, netProceedsUSD,
+        landedCostUSD, clearanceUSD, grossUSD, platformFeeUSD, outboundUSD, netProceedsUSD,
         netProfitUSD, roi, breakEvenPerUnit, qty
       };
     }
@@ -936,7 +958,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       const r = compute(i);
       const pf = i.platformFeePct / 100;
       if (pf >= 1) return 0;
-      return ((r.landedCostUSD * (1 + roiPct / 100)) / r.qty + i.outboundUSD) / (1 - pf);
+      return (((r.landedCostUSD * (1 + roiPct / 100)) + (i.platformFixedUSD || 0)) / r.qty + i.outboundUSD) / (1 - pf);
     }
 
     /* ---------- Render: results ---------- */
@@ -953,6 +975,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         { k: 'Item + proxy',  v: (r.itemJPY + r.proxyJPY) / fx,      c: '#60a5fa' },
         { k: 'Shipping',      v: (i.domesticJPY + r.intlJPY) / fx,   c: '#c084fc' },
         { k: 'Import duty',   v: r.dutyUSD,                          c: '#fbbf24' },
+        { k: 'Clearance fee', v: r.clearanceUSD,                     c: '#f97316' },
         { k: 'Platform fees', v: r.platformFeeUSD,                   c: '#fb7185' },
         { k: 'Outbound ship', v: r.outboundUSD,                      c: '#94a3b8' },
         { k: 'Profit',        v: Math.max(0, r.netProfitUSD),        c: '#34d399' }
@@ -970,7 +993,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       $('parcelHint').textContent = i.weightG <= 0 && i.autoIntl
         ? 'Pick a parcel type so international shipping is included.'
         : i.autoIntl
-          ? `${i.weightG}g → about ${fmtJPY(r.intlJPY)} international shipping (auto estimate).`
+          ? `${i.weightG}g → about ${fmtJPY(r.intlJPY)} international shipping (Japan Post EMS rate to the US; your proxy’s quote may differ).`
           : `${i.weightG}g · international shipping set manually to ${fmtJPY(r.intlJPY)}.`;
       $('tuneSummary').textContent =
         `${PROXY_LABEL[i.proxyService] || 'Proxy'} · FX ${i.fxRate}${!fxTouched && liveFx ? ' (live)' : ''} · Duty ${i.dutyPct}% · Fee ${i.platformFeePct}%`;
@@ -1023,9 +1046,10 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       renderBar(i, r);
 
       renderMeta(i, r);
-      if (i.autoIntl && i.weightG <= 0) {
-        $('resVerdict').textContent += ' Shipping isn’t included yet — pick a parcel type.';
-      }
+      const notes = [];
+      if (i.autoIntl && i.weightG <= 0) notes.push('Shipping isn’t included yet — pick a parcel type.');
+      if (i.outboundUSD <= 0) notes.push('Outbound shipping is $0 — add yours under Fine-tune costs.');
+      if (notes.length) $('resVerdict').textContent += ' ' + notes.join(' ');
     }
 
     function syncChips() {
@@ -1053,7 +1077,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
     function applyProxyPreset() {
       const sel = $('proxyService').value;
       if (sel === 'custom') return;
-      const p = PROXY_PRESETS[sel];
+      const p = proxyFees(sel, $('sourceMarket').value);
       $('proxyFeeItem').value = p.perItem;
       $('proxyFeeOrder').value = p.perOrder;
     }
@@ -1067,7 +1091,12 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
 
     function onSegChange(id) {
       if (id === 'proxyService') applyProxyPreset();
-      if (id === 'platform') $('platformFeePct').value = PLATFORM_FEES[$('platform').value] ?? 12.5;
+      if (id === 'sourceMarket') applyProxyPreset();
+      if (id === 'platform') {
+        const f = PLATFORM_FEES[$('platform').value] || PLATFORM_FEES.ebay;
+        $('platformFeePct').value = f.pct;
+        $('platformFixedUSD').value = f.fixed;
+      }
       recompute();
     }
 
@@ -1086,7 +1115,8 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       $('fxRate').value = currentFx();
       $('dutyPct').value = s.dutyPct;
       $('platformFeePct').value = s.platformFeePct;
-      $('outboundUSD').value = s.outboundUSD;
+      $('platformFixedUSD').value = PLATFORM_FEES.ebay.fixed;
+      $('outboundUSD').value = s.outboundUSD || '';
       setSeg('proxyService', s.proxy);
       setSeg('platform', 'ebay');
       applyProxyPreset();
@@ -1149,7 +1179,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       const qty = p.qty || 1;
       const fee = (p.platformFeePct || 0) / 100;
       const gross = (p.soldPriceUSD || 0) * qty;
-      const net = gross * (1 - fee) - (p.outboundUSD || 0) * qty;
+      const net = gross * (1 - fee) - (p.platformFixedUSD || 0) - (p.outboundUSD || 0) * qty;
       const profit = net - (p.landedCostUSD || 0);
       const roi = p.landedCostUSD > 0 ? (profit / p.landedCostUSD) * 100 : 0;
       return { profit, roi };
@@ -1237,6 +1267,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         landedCostUSD: r.landedCostUSD,
         salePriceUSD: i.saleUSD,
         platformFeePct: i.platformFeePct,
+        platformFixedUSD: i.platformFixedUSD,
         outboundUSD: i.outboundUSD,
         status: 'SOURCED',
         createdAt: new Date().toISOString(),
@@ -1310,12 +1341,12 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
 
     function inputsFromDeal(d) {
       const s = loadSettings();
-      const p = PROXY_PRESETS[s.proxy] || PROXY_PRESETS.custom;
+      const p = proxyFees(s.proxy, d.market);
       return {
         cardName: d.name, sourceMarket: d.market, priceJPY: d.priceJPY, qty: d.qty,
         proxyService: s.proxy, proxyFeeItem: p.perItem, proxyFeeOrder: p.perOrder,
         domesticJPY: DEFAULT_DOMESTIC_JPY, weightG: d.weightG, autoIntl: true, intlJPY: 0,
-        saleUSD: d.saleUSD, platform: 'ebay', platformFeePct: s.platformFeePct,
+        saleUSD: d.saleUSD, platform: 'ebay', platformFeePct: s.platformFeePct, platformFixedUSD: PLATFORM_FEES.ebay.fixed, clearanceUSD: 0,
         outboundUSD: d.outboundUSD != null ? d.outboundUSD : s.outboundUSD,
         fxRate: currentFx(), dutyPct: s.dutyPct
       };
@@ -1364,6 +1395,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       $('domesticJPY').value = DEFAULT_DOMESTIC_JPY;
       $('autoIntl').checked = true;
       if (d.outboundUSD != null) $('outboundUSD').value = d.outboundUSD;
+      $('clearanceUSD').value = '';
       updateIntlField();
       recompute();
       showTab('calculator');
@@ -1380,7 +1412,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
           cardName: d.name + (d.qty > 1 ? ` (×${d.qty})` : ''),
           sourceMarket: d.market, qty: r.qty, priceJPY: d.priceJPY, fxRate: i.fxRate,
           landedCostUSD: r.landedCostUSD, salePriceUSD: d.saleUSD,
-          platformFeePct: i.platformFeePct, outboundUSD: i.outboundUSD,
+          platformFeePct: i.platformFeePct, platformFixedUSD: i.platformFixedUSD, outboundUSD: i.outboundUSD,
           status,
           createdAt: new Date(now - 86400000 * daysAgo).toISOString(),
           soldPriceUSD: soldPrice != null ? soldPrice : null,
@@ -1424,7 +1456,8 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
         `Total JPY outlay: ${fmtJPY(r.totalJPY)}`,
         `Landed cost (USD): ${fmtUSD(r.landedCostUSD)} (incl. ${fmtUSD(r.dutyUSD)} duty)`,
         `US sale price: ${fmtUSD(i.saleUSD)}/unit`,
-        `Platform fee (${i.platformFeePct}%): ${fmtUSD(r.platformFeeUSD)}`,
+        `Carrier clearance fee: ${fmtUSD(r.clearanceUSD)}`,
+        `Platform fees (${i.platformFeePct}% + ${fmtUSD(i.platformFixedUSD)}/order): ${fmtUSD(r.platformFeeUSD)}`,
         `Net proceeds: ${fmtUSD(r.netProceedsUSD)}`,
         `Net profit: ${fmtUSD(r.netProfitUSD)} (${fmtPct(r.roi)} ROI)`,
         `Break-even US price: ${fmtUSD(r.breakEvenPerUnit)}/unit`
@@ -1505,7 +1538,7 @@ breakEvenPerUnit = (landedCost + outboundUSD) / (1 − PF/100) / Q</div>
       $('resetBtn').addEventListener('click', () => {
         $('cardName').value = '';
         setSeg('sourceMarket', 'mercari');
-        ['priceJPY', 'qty', 'saleUSD', 'weightG', 'domesticJPY'].forEach((id) => { $(id).value = ''; });
+        ['priceJPY', 'qty', 'saleUSD', 'weightG', 'domesticJPY', 'clearanceUSD'].forEach((id) => { $(id).value = ''; });
         $('autoIntl').checked = true;
         fxTouched = false;
         applySettingsToCalculator();
