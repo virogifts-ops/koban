@@ -260,6 +260,13 @@
     .progress i.done.sold { background: var(--green); box-shadow: 0 0 10px rgba(52,211,153,0.5); }
     .lnk { color: var(--accent-2); text-decoration: none; font-weight: 600; }
     .lnk:hover { text-decoration: underline; }
+    .stackbtn { display: flex; flex-direction: column; gap: 10px; }
+    .stackbtn .btn { width: 100%; }
+    .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin: 16px 0 12px; }
+    .or::before, .or::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.12); }
+    .acc-msg { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+    .acc-msg.err { color: var(--red); }
+    .banner { padding: 12px 16px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
     .empty { text-align: center; color: var(--muted); padding: 34px 20px; }
     .pill { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.07em; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
     .pill.sourced { background: rgba(154,163,184,0.18); color: var(--muted); }
@@ -579,6 +586,7 @@
 
     <!-- ============ TRACKER ============ -->
     <section class="panel hidden" id="tab-tracker">
+      <div class="banner lite" id="backupBanner"></div>
       <div class="summary-grid">
         <div class="metric glass"><span class="label">Open positions</span><span class="value" id="sumOpenCount">0</span></div>
         <div class="metric glass"><span class="label">Capital deployed</span><span class="value" id="sumInvested">$0.00</span></div>
@@ -605,6 +613,10 @@
 
     <!-- ============ SETTINGS ============ -->
     <section class="panel hidden" id="tab-settings">
+      <div class="card glass narrow" id="accountCard" style="margin-bottom:18px">
+        <div class="step-title"><div><h2>Account</h2><p>Sign in to back up your positions and use them on any device.</p></div></div>
+        <div id="accBody"></div>
+      </div>
       <div class="card glass narrow">
         <div class="step-title"><div><h2>Default assumptions</h2><p>Used every time you open the calculator or hit Reset.</p></div></div>
         <div class="field"><label class="lbl" for="setFx">Fallback FX <small>¥ per $, used only if the live rate can’t load</small></label><div class="input"><input id="setFx" type="number" inputmode="decimal" step="0.1" /></div></div>
@@ -875,12 +887,12 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('arb_settings') || '{}') }; }
       catch { return { ...DEFAULTS }; }
     }
-    function persistSettings(s) { try { localStorage.setItem('arb_settings', JSON.stringify(s)); } catch {} }
+    function persistSettings(s) { try { localStorage.setItem('arb_settings', JSON.stringify(s)); } catch {} scheduleSync(); }
     function loadPositions() {
       try { return JSON.parse(localStorage.getItem('arb_positions') || '[]'); }
       catch { return []; }
     }
-    function persistPositions(list) { try { localStorage.setItem('arb_positions', JSON.stringify(list)); } catch {} }
+    function persistPositions(list) { try { localStorage.setItem('arb_positions', JSON.stringify(list)); } catch {} scheduleSync(); }
     function loadRecent() {
       try { return JSON.parse(localStorage.getItem('arb_recent') || '[]'); } catch { return []; }
     }
@@ -889,6 +901,7 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       const list = [name, ...loadRecent().filter((n) => n !== name)].slice(0, 12);
       try { localStorage.setItem('arb_recent', JSON.stringify(list)); } catch {}
       renderRecent();
+      scheduleSync();
     }
     function renderRecent() {
       $('recentCards').innerHTML = loadRecent().map((n) => `<option value="${escapeHtml(n)}"></option>`).join('');
@@ -1133,6 +1146,196 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       updateIntlField();
     }
 
+    /* ---------- Accounts & cloud backup (Supabase) ----------
+     * Local-first: the app always works from localStorage. When signed in, the same data is backed up to one
+     * row per user (supabase/schema.sql, row-level security). Last write wins at the document level.
+     * Set supabaseUrl + supabaseAnonKey (both public by design) to switch accounts on. */
+    const CONFIG = Object.assign({ supabaseUrl: '', supabaseAnonKey: '', apple: false }, window.KOBAN_CONFIG || {});
+    const accountsEnabled = () => !!(CONFIG.supabaseUrl && CONFIG.supabaseAnonKey);
+    let sb = null, authUser = null, syncTimer = null, retryTimer = null, lastPull = 0;
+    let syncMsg = '', syncErr = false, accMsg = '', accErr = false, accLoadFailed = false;
+
+    function loadSyncMeta() { try { return JSON.parse(localStorage.getItem('arb_sync') || '{}'); } catch { return {}; } }
+    function saveSyncMeta(m) { try { localStorage.setItem('arb_sync', JSON.stringify(m)); } catch {} }
+    function localDoc() {
+      let settings = {};
+      try { settings = JSON.parse(localStorage.getItem('arb_settings') || '{}'); } catch {}
+      return { positions: loadPositions(), settings, recent: loadRecent() };
+    }
+    function setSyncStatus(msg, isErr) {
+      syncMsg = msg; syncErr = !!isErr;
+      const el = $('syncStatus');
+      if (el) { el.textContent = msg; el.classList.toggle('err', !!isErr); }
+    }
+
+    function scheduleSync() {
+      if (!authUser || !sb) return;
+      const m = loadSyncMeta();
+      saveSyncMeta({ ...m, userId: authUser.id, dirty: true });
+      setSyncStatus('Saving…');
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(pushNow, 1500);
+    }
+
+    async function pushNow() {
+      if (!sb || !authUser) return;
+      const doc = localDoc();
+      const { data, error } = await sb.from('user_data')
+        .upsert({ user_id: authUser.id, positions: doc.positions, settings: doc.settings, recent: doc.recent, updated_at: new Date().toISOString() })
+        .select('updated_at').single();
+      if (error) {
+        setSyncStatus('Couldn’t back up. Will retry.', true);
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(pushNow, 15000);
+        return;
+      }
+      saveSyncMeta({ userId: authUser.id, dirty: false, remoteUpdatedAt: data.updated_at });
+      setSyncStatus('Backed up ✓ ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    }
+
+    function applyDoc(doc) {
+      try {
+        localStorage.setItem('arb_positions', JSON.stringify(doc.positions || []));
+        localStorage.setItem('arb_settings', JSON.stringify(doc.settings || {}));
+        localStorage.setItem('arb_recent', JSON.stringify(doc.recent || []));
+      } catch {}
+      initSettings();
+      renderRecent();
+      renderTracker();
+      renderFeed();
+    }
+
+    function mergeDocs(local, remote) {
+      const byId = new Map();
+      for (const p of (remote.positions || [])) byId.set(p.id, p);
+      for (const p of (local.positions || [])) {
+        const r = byId.get(p.id);
+        if (!r || (p.updatedAt || p.createdAt || '') > (r.updatedAt || r.createdAt || '')) byId.set(p.id, p);
+      }
+      const positions = [...byId.values()].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      const recent = [...new Set([...(remote.recent || []), ...(local.recent || [])])].slice(0, 12);
+      return { positions, settings: { ...(local.settings || {}), ...(remote.settings || {}) }, recent };
+    }
+
+    async function pullAndReconcile() {
+      if (!sb || !authUser) return;
+      lastPull = Date.now();
+      setSyncStatus('Syncing…');
+      const { data, error } = await sb.from('user_data').select('*').eq('user_id', authUser.id).maybeSingle();
+      if (error) { setSyncStatus('Couldn’t reach your backup. Working offline.', true); return; }
+      const meta = loadSyncMeta();
+      if (!data) { await pushNow(); return; }
+      if (meta.userId !== authUser.id) {
+        applyDoc(mergeDocs(localDoc(), data));   // first time on this device: combine both sides
+        await pushNow();
+      } else if (meta.dirty) {
+        await pushNow();                         // this device has newer changes
+      } else {
+        if (data.updated_at !== meta.remoteUpdatedAt) applyDoc(data);
+        saveSyncMeta({ userId: authUser.id, dirty: false, remoteUpdatedAt: data.updated_at });
+        setSyncStatus('Backed up ✓ ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      }
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src; s.onload = resolve; s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    function renderAccount() {
+      const body = $('accBody');
+      const banner = $('backupBanner');
+      if (!body) return;
+      const msg = accMsg ? `<p class="acc-msg ${accErr ? 'err' : ''}">${escapeHtml(accMsg)}</p>` : '';
+      if (!accountsEnabled()) {
+        body.innerHTML = `<p class="hint" style="margin:0">Sign-in isn’t switched on yet, so your data is saved on this device only. Use Export JSON on the Positions tab to keep a copy.</p>`;
+        banner.innerHTML = `<span>Saved on this device only. Use Export JSON to keep a copy.</span>`;
+      } else if (accLoadFailed) {
+        body.innerHTML = `<p class="hint" style="margin:0">Couldn’t load sign-in. Check your connection and reload.</p>`;
+        banner.innerHTML = `<span>Saved on this device only. Sign-in couldn’t load.</span>`;
+      } else if (!authUser) {
+        body.innerHTML = `
+          <div class="stackbtn">
+            <button class="btn primary" data-acc="google">Continue with Google</button>
+            ${CONFIG.apple ? '<button class="btn" data-acc="apple">Continue with Apple</button>' : ''}
+          </div>
+          <div class="or">or</div>
+          <div class="field"><div class="input"><input id="accEmail" type="email" inputmode="email" placeholder="you@example.com" autocomplete="email" /></div></div>
+          <button class="btn" data-acc="email" style="width:100%">Email me a sign-in link</button>${msg}`;
+        banner.innerHTML = `<span>Saved on this device only. Sign in to back up your positions.</span><button class="btn small primary" data-acc="goto">Sign in</button>`;
+      } else {
+        body.innerHTML = `
+          <p style="margin:0 0 4px">Signed in as <b>${escapeHtml(authUser.email || 'your account')}</b></p>
+          <p class="acc-msg ${syncErr ? 'err' : ''}" id="syncStatus" style="margin:0 0 14px">${escapeHtml(syncMsg)}</p>
+          <div class="stackbtn">
+            <button class="btn" data-acc="sync">Sync now</button>
+            <button class="btn ghost" data-acc="signout">Sign out</button>
+            <button class="btn ghost danger" data-acc="wipe">Delete my cloud backup</button>
+          </div>${msg}`;
+        banner.innerHTML = `<span>Backed up to ${escapeHtml(authUser.email || 'your account')}.</span>`;
+      }
+    }
+
+    async function accountAction(action) {
+      if (action === 'goto') { showTab('settings'); return; }
+      if (!sb) return;
+      accMsg = ''; accErr = false;
+      if (action === 'google' || action === 'apple') {
+        const { error } = await sb.auth.signInWithOAuth({ provider: action, options: { redirectTo: location.origin + location.pathname } });
+        if (error) { accMsg = error.message; accErr = true; renderAccount(); }
+      } else if (action === 'email') {
+        const email = ($('accEmail').value || '').trim();
+        if (!/^\S+@\S+\.\S+$/.test(email)) { accMsg = 'Enter a valid email address.'; accErr = true; renderAccount(); return; }
+        const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+        accMsg = error ? error.message : 'Check your email for the sign-in link.';
+        accErr = !!error;
+        renderAccount();
+      } else if (action === 'sync') {
+        await pullAndReconcile();
+      } else if (action === 'signout') {
+        clearTimeout(syncTimer);
+        if (loadSyncMeta().dirty) await pushNow();
+        await sb.auth.signOut();
+        showToast('Signed out. Your data stays on this device.');
+      } else if (action === 'wipe') {
+        if (!confirm('Delete your cloud backup? Data on this device is kept.')) return;
+        const { error } = await sb.from('user_data').delete().eq('user_id', authUser.id);
+        if (error) { showToast('Couldn’t delete the backup'); return; }
+        saveSyncMeta({});
+        setSyncStatus('Cloud backup deleted.');
+        showToast('Cloud backup deleted');
+      }
+    }
+
+    async function initAccounts() {
+      renderAccount();
+      $('accountCard').addEventListener('click', (e) => { const b = e.target.closest('[data-acc]'); if (b) accountAction(b.dataset.acc); });
+      $('backupBanner').addEventListener('click', (e) => { const b = e.target.closest('[data-acc]'); if (b) accountAction(b.dataset.acc); });
+      if (!accountsEnabled()) return;
+      try {
+        await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js');
+        sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey,
+          { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      } catch { accLoadFailed = true; renderAccount(); return; }
+      const { data } = await sb.auth.getSession();
+      authUser = data.session ? data.session.user : null;
+      renderAccount();
+      if (authUser) pullAndReconcile();
+      sb.auth.onAuthStateChange((_event, session) => {
+        const next = session ? session.user : null;
+        const changed = (next && next.id) !== (authUser && authUser.id);
+        authUser = next;
+        renderAccount();
+        if (next && changed) setTimeout(pullAndReconcile, 0);   // don't call Supabase inside the callback
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && authUser && Date.now() - lastPull > 60000) pullAndReconcile();
+      });
+    }
+
     /* ---------- Listing links ---------- */
     function parseListingUrl(raw) {
       let u;
@@ -1347,6 +1550,7 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       const idx = STATUS_FLOW.indexOf(p.status);
       if (idx >= 0 && idx < STATUS_FLOW.length - 1) {
         p.status = STATUS_FLOW[idx + 1];
+        p.updatedAt = new Date().toISOString();
         persistPositions(list);
         renderTracker();
       }
@@ -1380,6 +1584,7 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       p.status = 'SOLD';
       p.soldPriceUSD = price;
       p.soldAt = new Date().toISOString();
+      p.updatedAt = p.soldAt;
       persistPositions(list);
       $('soldDlg').close();
       renderTracker();
@@ -1680,6 +1885,7 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       initTrackerListeners();
       initSettingsListeners();
       renderRecent();
+      initAccounts();
       renderFxStatus();
       refreshFxIfStale();
       document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFxIfStale(); });

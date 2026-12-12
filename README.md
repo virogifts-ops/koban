@@ -28,3 +28,16 @@ Full product, math, monetization, roadmap and risk notes are in the "Build docs"
 The landed-cost math lives in one place: `compute()` in `index.html`. Every new surface (feed, bulk screen, API) should call it rather than reimplement the formula.
 
 Not affiliated with Nintendo, Creatures, GAME FREAK, or The Pokémon Company.
+
+## Turn on accounts (cloud backup + sign-in)
+
+Accounts are built in but switched off until you connect a free [Supabase](https://supabase.com) project. Until then Koban saves on the device only.
+
+1. Create a Supabase project.
+2. **SQL Editor**: paste and run `supabase/schema.sql`. This creates one private row per user, protected by row-level security.
+3. **Authentication → Providers → Google**: create a Web OAuth client in Google Cloud Console, set its redirect URI to the callback URL Supabase shows, then paste the client ID and secret back into Supabase.
+4. **Authentication → URL Configuration**: set the Site URL to your GitHub Pages address and add it under Redirect URLs.
+5. **Project Settings → API**: copy the Project URL and the `anon` public key into the `CONFIG` line in `index.html` (`supabaseUrl`, `supabaseAnonKey`). The anon key is public by design. Never paste the `service_role` key anywhere in this repo.
+6. Email sign-in links work with no extra setup. Sign in with Apple needs a paid Apple Developer membership. Once that is configured in Supabase, set `apple: true` in `CONFIG`.
+
+How sync works: the app always runs from local storage and backs up to your account a moment after each change. On a new device it merges what is there with the cloud copy. If two devices edit at once, the last save wins.
