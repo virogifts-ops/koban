@@ -258,6 +258,8 @@
     .progress i { flex: 1; height: 5px; border-radius: 99px; background: rgba(255,255,255,0.12); }
     .progress i.done { background: var(--accent); box-shadow: 0 0 10px rgba(245,197,24,0.5); }
     .progress i.done.sold { background: var(--green); box-shadow: 0 0 10px rgba(52,211,153,0.5); }
+    .lnk { color: var(--accent-2); text-decoration: none; font-weight: 600; }
+    .lnk:hover { text-decoration: underline; }
     .empty { text-align: center; color: var(--muted); padding: 34px 20px; }
     .pill { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 0.07em; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
     .pill.sourced { background: rgba(154,163,184,0.18); color: var(--muted); }
@@ -366,6 +368,13 @@
             <div class="step-title">
               <span class="step-num">1</span>
               <div><h2>What are you buying?</h2><p>Find the listing in Japan, then fill these in.</p></div>
+            </div>
+
+            <div class="field">
+              <label class="lbl" for="listingUrl">Listing link <small>optional</small></label>
+              <div class="input"><input id="listingUrl" type="url" inputmode="url" placeholder="Paste a Mercari, Suruga-ya or Yahoo Auctions link" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
+              <div class="chips"><button type="button" class="chip gold" data-pastelink="1">📋 Paste link</button></div>
+              <p class="hint" id="linkStatus"></p>
             </div>
 
             <div class="field">
@@ -900,6 +909,7 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
     function readCalculator() {
       return {
         cardName: $('cardName').value.trim(),
+        listingUrl: $('listingUrl').value.trim(),
         sourceMarket: $('sourceMarket').value,
         priceJPY: num($('priceJPY').value),
         qty: Math.max(1, Math.floor(num($('qty').value)) || 1),
@@ -1123,6 +1133,55 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       updateIntlField();
     }
 
+    /* ---------- Listing links ---------- */
+    function parseListingUrl(raw) {
+      let u;
+      try { u = new URL(String(raw).trim()); } catch { return null; }
+      if (!/^https?:$/.test(u.protocol)) return null;
+      const h = u.hostname.replace(/^www\./, '');
+      const path = u.pathname + u.search;
+      const viaProxy = /(buyee|zenmarket|fromjapan|neokyo|remambo)/.test(h);
+      let market = null, id = null, m;
+      if (/mercari/.test(h) || (viaProxy && /mercari/i.test(path))) {
+        market = 'mercari';
+        m = path.match(/\/(m\d{6,})/i) || path.match(/itemCode=(m\d+)/i);
+      } else if (/suruga-ya/.test(h) || (viaProxy && /suruga/i.test(path))) {
+        market = 'surugaya';
+        m = path.match(/detail\/([A-Za-z0-9]+)/);
+      } else if (/auctions\.yahoo\.co\.jp/.test(h) || (viaProxy && /yahoo|auction/i.test(path))) {
+        market = 'yahoo';
+        m = path.match(/\/auction\/([a-z]\d+)/i) || path.match(/itemCode=([a-z]\d+)/i);
+      }
+      id = m ? m[1] : null;
+      return { market, id, url: u.href };
+    }
+
+    function onListingLink() {
+      const raw = $('listingUrl').value.trim();
+      const st = $('linkStatus');
+      if (!raw) { st.textContent = ''; return; }
+      const r = parseListingUrl(raw);
+      if (!r) { st.textContent = 'That doesn’t look like a web link.'; return; }
+      const open = `<a class="lnk" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">Open listing ↗</a>`;
+      if (r.market) {
+        setSeg('sourceMarket', r.market);
+        if ($('proxyService').value !== 'custom') applyProxyPreset();
+        recompute();
+        st.innerHTML = `Detected ${MARKET_LABEL[r.market]}${r.id ? ' item ' + escapeHtml(r.id) : ''} · ${open}. The price isn’t read automatically yet, so type it in below.`;
+      } else {
+        st.innerHTML = `Link kept, but the marketplace wasn’t recognised. Pick it below · ${open}`;
+      }
+    }
+
+    async function pasteLink() {
+      let text = '';
+      try { text = await navigator.clipboard.readText(); } catch { /* denied or unsupported */ }
+      if (!text) text = prompt('Paste the listing link:') || '';
+      if (!text) return;
+      $('listingUrl').value = text.trim();
+      onListingLink();
+    }
+
     /* ---------- Quick fill ---------- */
     function fireInput(id) {
       if (id === 'weightG') updateIntlField();
@@ -1211,7 +1270,7 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
               <div class="item-head">
                 <div>
                   <div class="item-name">${escapeHtml(p.cardName)}</div>
-                  <div class="item-sub">${escapeHtml(MARKET_LABEL[p.sourceMarket] || p.sourceMarket || '')} · ${p.qty} × ${fmtJPY(p.priceJPY)}</div>
+                  <div class="item-sub">${escapeHtml(MARKET_LABEL[p.sourceMarket] || p.sourceMarket || '')} · ${p.qty} × ${fmtJPY(p.priceJPY)}${/^https?:\/\//.test(p.listingUrl || '') ? ` · <a class="lnk" href="${escapeHtml(p.listingUrl)}" target="_blank" rel="noopener noreferrer">Open listing ↗</a>` : ''}</div>
                 </div>
                 <span class="pill ${STATUS_CLASS[p.status]}">${STATUS_LABEL[p.status] || p.status}</span>
               </div>
@@ -1260,6 +1319,7 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       list.unshift({
         id: (crypto.randomUUID ? crypto.randomUUID() : 'p_' + Date.now()),
         cardName: i.cardName,
+        listingUrl: (parseListingUrl(i.listingUrl) || {}).url || '',
         sourceMarket: i.sourceMarket,
         qty: r.qty,
         priceJPY: i.priceJPY,
@@ -1387,6 +1447,8 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       if (!d) return;
       applySettingsToCalculator();
       $('cardName').value = d.name;
+      $('listingUrl').value = '';
+      $('linkStatus').textContent = '';
       setSeg('sourceMarket', d.market);
       $('priceJPY').value = d.priceJPY;
       $('qty').value = d.qty;
@@ -1492,6 +1554,7 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       const calc = $('tab-calculator');
 
       calc.addEventListener('input', (e) => {
+        if (e.target.id === 'listingUrl') onListingLink();
         if (e.target.id && e.target.tagName === 'INPUT') fireInput(e.target.id);
       });
       calc.addEventListener('change', (e) => {
@@ -1528,6 +1591,8 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
           showToast(`US price set to ${fmtUSD(price)}`);
         } else if (chip.dataset.paste) {
           pastePrice();
+        } else if (chip.dataset.pastelink) {
+          pasteLink();
         } else if (chip.id === 'liveFx') {
           fetchLiveFx(true);
         }
@@ -1537,6 +1602,8 @@ breakEvenPerUnit = (landedCost + fixedFee + outboundUSD) / (1 − PF/100) / Q</d
       $('copyBtn').addEventListener('click', copySummary);
       $('resetBtn').addEventListener('click', () => {
         $('cardName').value = '';
+        $('listingUrl').value = '';
+        $('linkStatus').textContent = '';
         setSeg('sourceMarket', 'mercari');
         ['priceJPY', 'qty', 'saleUSD', 'weightG', 'domesticJPY', 'clearanceUSD'].forEach((id) => { $(id).value = ''; });
         $('autoIntl').checked = true;
